@@ -1,0 +1,251 @@
+# =============================================================================
+# Workshop in a Box — Unity Catalog Metric View: Web Engagement
+# =============================================================================
+# Module 2. A governed semantic layer over the gold star schema: define each KPI
+# ONCE here, then query it consistently from SQL, dashboards, and Genie.
+#
+# HOW TO USE
+#   1. Replace every <catalog> and <schema> below with your own — the same
+#      catalog/schema you generated data into in 00_setup. They appear in the
+#      CREATE line, the `source:`, the two `joins:` sources, and the example
+#      queries at the bottom (a find-and-replace on <catalog> / <schema> is easiest).
+#   2. Copy the CREATE OR REPLACE VIEW statement (everything from CREATE to the
+#      closing $$) into a SQL cell / the SQL editor and run it.
+#
+# Requires Databricks Runtime 17.2+ (YAML spec 1.1) on a SQL warehouse.
+#
+# Dimensions and measures use natural-language names (spaces, no underscores).
+# In queries they are backtick-quoted, e.g. MEASURE(`Total Sessions`), and every
+# measure must be wrapped in MEASURE() — SELECT * is not supported on a metric view.
+# =============================================================================
+
+CREATE OR REPLACE VIEW `<catalog>`.`<schema>`.web_engagement
+WITH METRICS
+LANGUAGE YAML
+AS $$
+version: 1.1
+source: <catalog>.<schema>.fact_web_sessions
+comment: >-
+  Governed website engagement metrics over the gold star schema. One row per
+  website session, joined to channel and page. Use for traffic, engagement,
+  bounce, and conversion questions, sliced by channel, content, or time.
+
+joins:
+  - name: channel
+    source: <catalog>.<schema>.dim_channel
+    on: source.channel_key = channel.channel_key
+  - name: page
+    source: <catalog>.<schema>.dim_page
+    on: source.page_key = page.page_key
+
+# ---------------------------------------------------------------------------
+# Dimensions — the ways you can slice the metrics. Natural-language names.
+# ---------------------------------------------------------------------------
+dimensions:
+  - name: Session Date
+    expr: source.session_date
+    comment: Calendar date the session occurred.
+
+  - name: Session Month
+    expr: DATE_TRUNC('MONTH', source.session_date)
+    comment: First day of the month the session occurred, for monthly trends.
+
+  # Australian financial year (1 July – 30 June). A session on/after 1 July
+  # belongs to the FY labelled with the following calendar year, e.g. a session
+  # in Aug 2025 is "FY2026". This is the metric-view teaching moment: the AU FY
+  # is derived here once, so every tool agrees on it (no dim_date needed).
+  - name: Financial Year
+    expr: >-
+      CONCAT('FY', CAST(YEAR(source.session_date)
+        + CASE WHEN MONTH(source.session_date) >= 7 THEN 1 ELSE 0 END AS STRING))
+    comment: Australian financial year (1 Jul – 30 Jun), e.g. FY2026.
+
+  - name: Financial Year Quarter
+    expr: >-
+      CONCAT('Q', CAST(
+        CASE
+          WHEN MONTH(source.session_date) >= 7 THEN (MONTH(source.session_date) - 7) DIV 3 + 1
+          ELSE (MONTH(source.session_date) + 5) DIV 3 + 1
+        END AS STRING))
+    comment: Australian financial-year quarter (Q1 = Jul–Sep … Q4 = Apr–Jun).
+
+  - name: Channel
+    expr: channel.channel_name
+    comment: Acquisition channel the visitor arrived through.
+
+  - name: Channel Group
+    expr: channel.channel_group
+    comment: Owned / Earned / Paid grouping of the channel.
+
+  - name: Content Group
+    expr: page.content_group
+    comment: Site section of the landing page (Homepage, Get Support, Learn, …).
+
+  - name: Page Type
+    expr: page.page_type
+    comment: Landing, article, or tool.
+
+  - name: Visitor Type
+    expr: CASE WHEN source.is_returning_visitor THEN 'Returning' ELSE 'New' END
+    comment: Whether the visitor is new or returning.
+
+# ---------------------------------------------------------------------------
+# Measures — always queried via MEASURE(`name`).
+# Includes filtered measures, ratio measures, and a moving-window measure.
+# ---------------------------------------------------------------------------
+measures:
+  - name: Total Sessions
+    expr: COUNT(1)
+    display_name: Total Sessions
+    comment: Total number of website sessions.
+    format:
+      type: number
+      decimal_places:
+        type: exact
+        places: 0
+      abbreviation: compact
+
+  - name: Total Page Views
+    expr: SUM(source.page_views)
+    display_name: Total Page Views
+    comment: Total pages viewed across all sessions.
+    format:
+      type: number
+      decimal_places:
+        type: exact
+        places: 0
+      abbreviation: compact
+
+  - name: Average Session Duration
+    expr: AVG(source.session_duration_sec)
+    display_name: Avg Session Duration (sec)
+    comment: Average session length in seconds.
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 1
+
+  # --- Filtered measures -------------------------------------------------
+  - name: Bounced Sessions
+    expr: COUNT(1) FILTER (WHERE source.is_bounce)
+    display_name: Bounced Sessions
+    comment: Sessions that ended after a single page view with no goal completion.
+    format:
+      type: number
+      decimal_places:
+        type: exact
+        places: 0
+      abbreviation: compact
+
+  - name: Converted Sessions
+    expr: COUNT(1) FILTER (WHERE source.goal_completed)
+    display_name: Converted Sessions
+    comment: Sessions that completed a conversion goal.
+    format:
+      type: number
+      decimal_places:
+        type: exact
+        places: 0
+      abbreviation: compact
+
+  # --- Ratio measures (re-aggregate safely at any grain) -----------------
+  - name: Bounce Rate
+    expr: COUNT(1) FILTER (WHERE source.is_bounce) * 1.0 / COUNT(1)
+    display_name: Bounce Rate
+    comment: Share of sessions that bounced.
+    format:
+      type: percentage
+      decimal_places:
+        type: exact
+        places: 1
+
+  - name: Conversion Rate
+    expr: COUNT(1) FILTER (WHERE source.goal_completed) * 1.0 / COUNT(1)
+    display_name: Conversion Rate
+    comment: Share of sessions that completed a goal.
+    format:
+      type: percentage
+      decimal_places:
+        type: exact
+        places: 1
+
+  - name: Returning Visitor Rate
+    expr: COUNT(1) FILTER (WHERE source.is_returning_visitor) * 1.0 / COUNT(1)
+    display_name: Returning Visitor Rate
+    comment: Share of sessions from returning visitors.
+    format:
+      type: percentage
+      decimal_places:
+        type: exact
+        places: 1
+
+  # --- Moving-window measure --------------------------------------------
+  # 28-day trailing average of daily sessions (a moving average). Query it
+  # grouped by `Session Date` to see the smoothed trend. `range: trailing 28 day`
+  # covers the 28 days before each date; `semiadditive: last` returns the most
+  # recent value when Session Date is not in the GROUP BY.
+  - name: Sessions 28-Day Moving Average
+    expr: COUNT(1)
+    display_name: Sessions (28-Day Moving Avg)
+    comment: Average daily sessions over the trailing 28 days.
+    window:
+      - order: Session Date
+        range: trailing 28 day
+        semiadditive: last
+    format:
+      type: number
+      decimal_places:
+        type: max
+        places: 1
+      abbreviation: compact
+
+  # --- Reference: a currency measure (from the docs example) -------------
+  # This dataset has no monetary values, so no currency measure is defined.
+  # If you add a revenue/amount column later, the pattern would be:
+  #
+  #   - name: Total Revenue
+  #     expr: SUM(purchase_amount) FILTER (WHERE status = 'approved')
+  #     display_name: Total Revenue
+  #     comment: Total revenue generated from approved purchases over a period.
+  #     format:
+  #       type: currency
+  #       currency_code: AUD
+  #       decimal_places:
+  #         type: exact
+  #         places: 2
+$$;
+
+# =============================================================================
+# Example queries (run after creating the view; swap <catalog>.<schema>)
+# =============================================================================
+#
+# -- KPIs for the current Australian financial year
+# SELECT
+#   `Financial Year`,
+#   MEASURE(`Total Sessions`)   AS total_sessions,
+#   MEASURE(`Bounce Rate`)      AS bounce_rate,
+#   MEASURE(`Conversion Rate`)  AS conversion_rate
+# FROM `<catalog>`.`<schema>`.web_engagement
+# GROUP BY ALL
+# ORDER BY ALL;
+#
+# -- Bounce & conversion by channel
+# SELECT
+#   `Channel`,
+#   `Channel Group`,
+#   MEASURE(`Total Sessions`)   AS total_sessions,
+#   MEASURE(`Bounce Rate`)      AS bounce_rate,
+#   MEASURE(`Conversion Rate`)  AS conversion_rate
+# FROM `<catalog>`.`<schema>`.web_engagement
+# GROUP BY ALL
+# ORDER BY total_sessions DESC;
+#
+# -- Smoothed daily traffic trend (moving average)
+# SELECT
+#   `Session Date`,
+#   MEASURE(`Total Sessions`)                  AS sessions,
+#   MEASURE(`Sessions 28-Day Moving Average`)  AS sessions_28d_avg
+# FROM `<catalog>`.`<schema>`.web_engagement
+# GROUP BY ALL
+# ORDER BY `Session Date`;

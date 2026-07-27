@@ -1,0 +1,68 @@
+PROMPT — generate the Web Engagement metric view
+=================================================
+Paste this into Genie / an AI assistant to produce web_engagement.metricview.yaml.
+Replace <catalog> and <schema> with your own before (or after) generating.
+
+-------------------------------------------------------------------------------
+
+Create a Unity Catalog metric view (YAML spec version 1.1) called
+`web_engagement` in <catalog>.<schema>, wrapped in a
+CREATE OR REPLACE VIEW ... WITH METRICS LANGUAGE YAML AS $$ ... $$ statement.
+
+Use a star schema:
+- The source (fact) table is <catalog>.<schema>.fact_web_sessions — one row per
+  website session.
+- Join dimension table <catalog>.<schema>.dim_channel on channel_key.
+- Join dimension table <catalog>.<schema>.dim_page on page_key.
+
+Give every dimension and measure a natural-language name with spaces and NO
+underscores (e.g. "Total Sessions", "Bounce Rate"), and add a short comment to
+each explaining what it is.
+
+Dimensions:
+- Session Date — the session_date column.
+- Session Month — session_date truncated to month, for monthly trends.
+- Financial Year — the Australian financial year (runs 1 July to 30 June),
+  formatted like "FY2026". A session dated on or after 1 July belongs to the
+  financial year labelled with the following calendar year.
+- Financial Year Quarter — the Australian financial-year quarter, formatted like
+  "Q1" (Q1 = Jul–Sep, Q2 = Oct–Dec, Q3 = Jan–Mar, Q4 = Apr–Jun).
+- Channel — channel_name from dim_channel.
+- Channel Group — channel_group from dim_channel (Owned / Earned / Paid).
+- Content Group — content_group from dim_page (the site section).
+- Page Type — page_type from dim_page (landing / article / tool).
+- Visitor Type — "Returning" when is_returning_visitor is true, otherwise "New".
+
+Measures (all must be aggregates; give each a display_name and a format block):
+- Total Sessions — count of sessions. Format as a plain number, 0 decimal
+  places, compact abbreviation.
+- Total Page Views — sum of page_views. Number, 0 decimals, compact.
+- Average Session Duration — average of session_duration_sec. Number, up to 1
+  decimal place. Display name "Avg Session Duration (sec)".
+- Bounced Sessions — count of sessions where is_bounce is true (use a FILTER
+  clause). Number, 0 decimals, compact.
+- Converted Sessions — count of sessions where goal_completed is true (FILTER).
+  Number, 0 decimals, compact.
+- Bounce Rate — bounced sessions divided by total sessions, as a ratio. Format
+  as a percentage with 1 decimal place.
+- Conversion Rate — converted sessions divided by total sessions. Percentage,
+  1 decimal.
+- Returning Visitor Rate — returning-visitor sessions divided by total sessions.
+  Percentage, 1 decimal.
+- Sessions 28-Day Moving Average — a moving (windowed) average of daily session
+  counts over the trailing 28 days, ordered by Session Date, semiadditive "last".
+  Number, up to 1 decimal, compact abbreviation. Display name
+  "Sessions (28-Day Moving Avg)".
+
+Notes:
+- Reference fact-table columns as source.<column> and joined columns as
+  channel.<column> / page.<column>.
+- Derive the Financial Year and Financial Year Quarter inside the metric view
+  (there is no date dimension table) so every tool shares the same definition.
+- Do NOT quote table paths with backticks inside the YAML (source: and joins:
+  sources should be bare like <catalog>.<schema>.table); backticks are only for
+  the SQL CREATE VIEW name.
+
+Also give me a few example SELECT queries that use MEASURE(`...`) with GROUP BY
+ALL — one for the current financial year's KPIs, one for bounce and conversion
+by channel, and one for the daily traffic trend with its 28-day moving average.
