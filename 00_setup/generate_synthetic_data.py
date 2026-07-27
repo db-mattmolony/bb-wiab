@@ -32,13 +32,10 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog", "workshop", "Catalog")
-dbutils.widgets.text("schema", "", "Schema (firstname_lastname)")
-dbutils.widgets.text("num_sessions", "150000", "Number of sessions")
-
-catalog = dbutils.widgets.get("catalog").strip()
-schema = dbutils.widgets.get("schema").strip()
-num_sessions = int(dbutils.widgets.get("num_sessions").strip())
+# Create your own inputs in this location
+catalog = "mmolony_catalog"
+schema = "bb_workshop"
+num_sessions = 100000
 
 # Guard rails — refuse to run against the wrong place.
 if not catalog:
@@ -327,3 +324,7 @@ display(
 # MAGIC
 # MAGIC Next up — **Module 1 (Governance)**: add table and column descriptions, try AI-generated
 # MAGIC comments, and tag these tables. (That's why they were created without comments here.)
+
+# COMMAND ----------
+
+
