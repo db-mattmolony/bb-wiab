@@ -62,16 +62,16 @@ def set_column_comment(table, column, comment):
 
 spark.sql("""
 COMMENT ON TABLE dim_channel IS
-'This table lists the acquisition channels a website visitor can arrive through, such as Organic Search, Direct, Paid Search, Social, Email, and Referral, along with the Owned/Earned/Paid group each belongs to. It is the reference table to use whenever a question breaks web sessions down by channel or channel group, for example sessions by channel or which channel converts best. Each channel is recorded as a single row and relates to many rows in fact_web_sessions through channel_key; the table holds no session events itself. This is synthetic workshop data.'
+'This table lists the acquisition channels a website visitor can arrive through, such as Organic Search, Direct, Paid Search, Social, Email, and Referral, along with the Owned/Earned/Paid group each belongs to. It is the reference table to use whenever a question breaks web sessions down by channel or channel group, for example sessions by channel or which channel converts best. Each channel is recorded as a single row and relates to many rows in fact_web_sessions through channel_key; the table holds no session events itself.'
 """)
 
 for col, comment in {
     "channel_key":          "Surrogate key that uniquely identifies the acquisition channel. Used to relate a channel to the sessions that came through it; it is an identifier, not a value to display or aggregate.",
     "channel_name":         "Acquisition channel a visitor arrived through: Organic Search, Direct, Paid Search, Social, Email, or Referral. Use this when a question groups or filters by channel.",
     "channel_group":        "Higher-level grouping of the channel: Owned (Direct, Email), Earned (Organic Search, Social, Referral), or Paid (Paid Search). Use for Owned/Earned/Paid breakdowns.",
-    "weight":               "Synthetic generation parameter: the channel's relative share of total sessions. Not a business metric — do not report it to users.",
-    "base_bounce_rate":     "Synthetic generation parameter: the baseline bounce probability used to generate sessions for this channel. Not a business metric and should not be reported as the bounce rate — the actual bounce rate is measured from the session records.",
-    "base_conversion_rate": "Synthetic generation parameter: the baseline goal-completion probability used to generate sessions for this channel. Not a business metric and should not be reported as the conversion rate — the actual conversion rate is measured from the session records.",
+    "weight":               "Planned share of total site traffic expected from this channel, set as a channel-mix target. Relevant when comparing the actual traffic split against plan; it is a target, not the measured session count.",
+    "base_bounce_rate":     "Benchmark (target) bounce rate for this channel. Relevant when comparing actual bounce performance against target; the actual bounce rate is measured from the session records rather than read from here.",
+    "base_conversion_rate": "Benchmark (target) conversion rate for this channel. Relevant when comparing actual conversion against target; the actual conversion rate is measured from the session records rather than read from here.",
 }.items():
     set_column_comment("dim_channel", col, comment)
 
@@ -87,7 +87,7 @@ display(spark.sql("DESCRIBE TABLE dim_channel"))
 
 spark.sql("""
 COMMENT ON TABLE dim_page IS
-'This table lists the landing pages and content items on the website, each rolled up into a content group such as Homepage, Get Support, Learn, Research, Get Involved, or About, and classified by page type. It is the reference table to use when a question breaks sessions down by page, content group, or page type, for example which content group has the highest conversion rate. Each page is recorded as a single row and relates to many rows in fact_web_sessions through page_key, where it represents the landing page of the session; the table holds no session events itself. This is synthetic workshop data.'
+'This table lists the landing pages and content items on the website, each rolled up into a content group such as Homepage, Get Support, Learn, Research, Get Involved, or About, and classified by page type. It is the reference table to use when a question breaks sessions down by page, content group, or page type, for example which content group has the highest conversion rate. Each page is recorded as a single row and relates to many rows in fact_web_sessions through page_key, where it represents the landing page of the session; the table holds no session events itself.'
 """)
 
 for col, comment in {
@@ -95,8 +95,8 @@ for col, comment in {
     "page_title":      "Title of the landing page or content item as shown on the website. Use when a question names or lists individual pages.",
     "content_group":   "Section of the site the page belongs to: Homepage, Get Support, Learn, Research, Get Involved, or About. Use this for questions about site sections rather than individual pages.",
     "page_type":       "Kind of page: 'landing' (section entry point), 'article' (content read), or 'tool' (interactive). Use to compare engagement across page types.",
-    "traffic_weight":  "Synthetic generation parameter: the page's relative share of landing sessions. Not a business metric — do not report it to users.",
-    "duration_mult":   "Synthetic generation parameter: multiplier applied to session duration so content-heavy pages hold attention longer. Not a business metric.",
+    "traffic_weight":  "Planned share of landing sessions expected on this page, set as a traffic target. Relevant when comparing the actual landing-page mix against plan; it is a target, not the measured session count.",
+    "duration_mult":   "Content-depth weighting for the page, indicating how content-heavy it is and how much longer it is expected to hold attention (higher = deeper content). Relevant when accounting for expected engagement differences between pages.",
 }.items():
     set_column_comment("dim_page", col, comment)
 
@@ -112,7 +112,7 @@ display(spark.sql("DESCRIBE TABLE dim_page"))
 
 spark.sql("""
 COMMENT ON TABLE fact_web_sessions IS
-'This table covers data relating to website sessions, describing how visitors engage with the site through their session duration and page views, and what they do through bounce and goal completion. It is the primary table to be used for calculating figures relating to website traffic, engagement, bounce, and conversion, including session counts, trends over time, and breakdowns by channel or content. A row is added whenever a visitor has a session on the website. A session is a bounce when it has a single page view and no goal completion, and it is a conversion when goal_completed is true; a bounced session never converts. Each session is recorded as a single row, tied to a single acquisition channel through channel_key in dim_channel and a single landing page through page_key in dim_page. This is synthetic workshop data.'
+'This table covers data relating to website sessions, describing how visitors engage with the site through their session duration and page views, and what they do through bounce and goal completion. It is the primary table to be used for calculating figures relating to website traffic, engagement, bounce, and conversion, including session counts, trends over time, and breakdowns by channel or content. A row is added whenever a visitor has a session on the website. A session is a bounce when it has a single page view and no goal completion, and it is a conversion when goal_completed is true; a bounced session never converts. Each session is recorded as a single row, tied to a single acquisition channel through channel_key in dim_channel and a single landing page through page_key in dim_page.'
 """)
 
 for col, comment in {
