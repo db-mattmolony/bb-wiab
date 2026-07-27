@@ -1,22 +1,3 @@
-# =============================================================================
-# Workshop in a Box — Unity Catalog Metric View: Web Engagement
-# =============================================================================
-# A governed semantic layer over the gold star schema: define each KPI ONCE
-# here, then query it consistently from SQL, dashboards, and Genie.
-#
-# This is the metric view definition only. Paste it into the metric view YAML
-# editor in Catalog Explorer (or wrap it in a CREATE VIEW ... WITH METRICS
-# LANGUAGE YAML statement). Example queries live separately.
-#
-# Before using: replace every <catalog> and <schema> with your own — the same
-# catalog/schema you generated data into in 00_setup (appears in `source:` and
-# the two `joins:` sources).
-#
-# Dimensions and measures use natural-language names (spaces, no underscores).
-# In queries they are backtick-quoted, e.g. MEASURE(`Total Sessions`).
-# Requires Databricks Runtime 17.2+ (YAML spec 1.1).
-# =============================================================================
-
 version: 1.1
 source: <catalog>.<schema>.fact_web_sessions
 comment: >-
@@ -25,16 +6,12 @@ comment: >-
   bounce, and conversion questions, sliced by channel, content, or time.
 
 joins:
-  # Join names must not collide with any dimension name (case-insensitive), or
-  # `join.column` gets misread as extracting a field from that dimension. So the
-  # joins are named dim_channel / dim_page, distinct from the Channel / Page Type
-  # dimensions below.
-  - name: dim_channel
+  - name: channel
     source: <catalog>.<schema>.dim_channel
-    on: source.channel_key = dim_channel.channel_key
-  - name: dim_page
+    on: source.channel_key = channel.channel_key
+  - name: page
     source: <catalog>.<schema>.dim_page
-    on: source.page_key = dim_page.page_key
+    on: source.page_key = page.page_key
 
 # ---------------------------------------------------------------------------
 # Dimensions — the ways you can slice the metrics. Natural-language names.
@@ -68,19 +45,19 @@ dimensions:
     comment: Australian financial-year quarter (Q1 = Jul–Sep … Q4 = Apr–Jun).
 
   - name: Channel
-    expr: dim_channel.channel_name
+    expr: channel.channel_name
     comment: Acquisition channel the visitor arrived through.
 
   - name: Channel Group
-    expr: dim_channel.channel_group
+    expr: channel.channel_group
     comment: Owned / Earned / Paid grouping of the channel.
 
   - name: Content Group
-    expr: dim_page.content_group
+    expr: page.content_group
     comment: Site section of the landing page (Homepage, Get Support, Learn, …).
 
   - name: Page Type
-    expr: dim_page.page_type
+    expr: page.page_type
     comment: Landing, article, or tool.
 
   - name: Visitor Type
@@ -198,17 +175,5 @@ measures:
         places: 1
       abbreviation: compact
 
-  # --- Reference: a currency measure (from the docs example) -------------
-  # This dataset has no monetary values, so no currency measure is defined.
-  # If you add a revenue/amount column later, the pattern would be:
-  #
-  #   - name: Total Revenue
-  #     expr: SUM(purchase_amount) FILTER (WHERE status = 'approved')
-  #     display_name: Total Revenue
-  #     comment: Total revenue generated from approved purchases over a period.
-  #     format:
-  #       type: currency
-  #       currency_code: AUD
-  #       decimal_places:
-  #         type: exact
-  #         places: 2
+
+

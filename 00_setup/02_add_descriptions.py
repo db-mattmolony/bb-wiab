@@ -32,8 +32,8 @@
 # ┌──────────────────────────────────────────────────────────────────┐
 # │  EDIT THESE TWO VALUES                                             │
 # └──────────────────────────────────────────────────────────────────┘
-CATALOG = "workshop"          # the shared workshop catalog
-SCHEMA  = "firstname_lastname"  # <-- CHANGE to your personal schema, e.g. "jane_smith"
+CATALOG = "mmolony_catalog"          # the shared workshop catalog
+SCHEMA  = "bb_workshop"  # <-- CHANGE to your personal schema, e.g. "jane_smith"
 
 # COMMAND ----------
 
