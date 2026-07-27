@@ -49,5 +49,24 @@ Keep chart grouping/colour dimensions to a small number of distinct values.
 Make sure each widget's field name in query.fields exactly matches the fieldName
 used in its encodings.
 
+Apply Beyond Blue branding via a top-level "uiSettings.theme" block (a real,
+supported lvdash field — verified by round-trip). Set the categorical chart
+palette to Beyond Blue's colours, deep navy first, then blues, then their pink
+accent; make heading/font colour their navy and the selection colour their
+button blue:
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#f4f6fb", "dark": "#0b0e1f"},
+      "widgetBackgroundColor": {"light": "#ffffff", "dark": "#1a1d33"},
+      "fontColor":       {"light": "#23276c", "dark": "#e8ecf7"},
+      "selectionColor":  {"light": "#2041ca", "dark": "#99c6f9"},
+      "visualizationColors": [
+        "#23276c", "#2041ca", "#0070f1", "#99c6f9",
+        "#e50650", "#5b60b5", "#00a3e0", "#f5a3bd"
+      ]
+    }
+  }
+Title the dashboard "Beyond Blue — Web Engagement".
+
 Finally, deploy it with the dashboard management tool (create_or_update) to my
 workspace and give me the URL.

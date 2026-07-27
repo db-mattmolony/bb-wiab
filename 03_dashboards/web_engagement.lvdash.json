@@ -79,7 +79,7 @@
           "widget": {
             "name": "title",
             "multilineTextboxSpec": {
-              "lines": ["## Web Engagement"]
+              "lines": ["## Beyond Blue — Web Engagement"]
             }
           },
           "position": {"x": 0, "y": 0, "width": 12, "height": 1}
@@ -88,7 +88,7 @@
           "widget": {
             "name": "subtitle",
             "multilineTextboxSpec": {
-              "lines": ["Website sessions, engagement, and conversion over the web_engagement metric view."]
+              "lines": ["Website sessions, engagement, and conversion across beyondblue.org.au — built on the web_engagement metric view."]
             }
           },
           "position": {"x": 0, "y": 1, "width": 12, "height": 1}
@@ -308,5 +308,23 @@
         }
       ]
     }
-  ]
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {"light": "#f4f6fb", "dark": "#0b0e1f"},
+      "widgetBackgroundColor": {"light": "#ffffff", "dark": "#1a1d33"},
+      "fontColor": {"light": "#23276c", "dark": "#e8ecf7"},
+      "selectionColor": {"light": "#2041ca", "dark": "#99c6f9"},
+      "visualizationColors": [
+        "#23276c",
+        "#2041ca",
+        "#0070f1",
+        "#99c6f9",
+        "#e50650",
+        "#5b60b5",
+        "#00a3e0",
+        "#f5a3bd"
+      ]
+    }
+  }
 }
