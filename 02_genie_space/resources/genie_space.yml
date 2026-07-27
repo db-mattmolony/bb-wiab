@@ -1,0 +1,170 @@
+# -----------------------------------------------------------------------------
+# Genie space resource — Web Engagement
+# -----------------------------------------------------------------------------
+# The space is defined entirely in code via an inline serialized_space body.
+# Its single data source is the governed metric view (web_engagement), so every
+# answer draws on the same KPI definitions as the dashboard.
+#
+# Catalog / schema / warehouse come from bundle variables (see databricks.yml)
+# so each participant deploys their own space against their own schema.
+# -----------------------------------------------------------------------------
+
+resources:
+  genie_spaces:
+    web_engagement:
+      title: "Web Engagement (Workshop)"
+      description: >-
+        Natural-language analytics over the web_engagement metric view: website
+        sessions, engagement, bounce, and conversion by channel, content, and
+        Australian financial year.
+      warehouse_id: ${var.warehouse_id}
+      parent_path: ${var.parent_path}
+
+      serialized_space:
+        version: 1
+
+        # --- Starter prompts shown to consumers in the space -----------------
+        config:
+          sample_questions:
+            - id: sq-001
+              question:
+                - "How many sessions did we have each month this financial year?"
+            - id: sq-002
+              question:
+                - "Which channel brings the most sessions, and how well does each convert?"
+            - id: sq-003
+              question:
+                - "What is the bounce rate for Paid Search versus Organic Search this financial year?"
+            - id: sq-004
+              question:
+                - "Which content group has the highest conversion rate?"
+            - id: sq-005
+              question:
+                - "Do returning visitors convert better than new visitors?"
+
+        # --- Data source: the metric view (not the base tables) --------------
+        data_sources:
+          tables:
+            - identifier: ${var.catalog}.${var.schema}.web_engagement
+
+        # --- Instructions ----------------------------------------------------
+        instructions:
+          text_instructions:
+            - id: ti-001
+              content:
+                - "You answer questions about website digital-engagement for a not-for-profit's public website.\n"
+                - "This is non-sensitive web-traffic data only — it contains nothing about mental health, crisis contacts, or individuals. Do not infer or discuss any such topics.\n"
+                - "\n"
+                - "The only data source is the metric view web_engagement, where each row of the underlying fact is one website session. It is the single source of truth for all KPIs.\n"
+                - "Always query measures with the MEASURE() function and reference dimensions by their backtick-quoted names — never re-derive a metric with your own SQL. Example: SELECT `Channel`, MEASURE(`Conversion Rate`) FROM ... GROUP BY ALL.\n"
+                - "\n"
+                - "Definitions to use consistently:\n"
+                - "- A session is a bounce when it had a single page view and no goal completion.\n"
+                - "- A conversion is a session where a goal was completed; bounced sessions never convert.\n"
+                - "- 'New' vs 'Returning' comes from the Visitor Type dimension.\n"
+                - "- The financial year is the Australian FY (1 July to 30 June); use the `Financial Year` dimension (e.g. FY2026) and `Financial Year Quarter`, not the calendar year, unless the user explicitly asks for calendar year.\n"
+                - "\n"
+                - "Prefer the patterns in the example SQL queries. If the data cannot answer a question, say so plainly rather than guessing."
+
+          # --- Example SQL (trusted assets) ---------------------------------
+          # Ported from example_queries.sql. Each pairs an NL question with vetted
+          # SQL over the metric view. Genie marks exact-text reuse as "Trusted".
+          example_question_sqls:
+            - id: eq-001
+              question:
+                - "How many sessions did we have each month this financial year, and how are they trending?"
+              sql:
+                - "SELECT\n"
+                - "  `Session Month`,\n"
+                - "  MEASURE(`Total Sessions`)                 AS total_sessions,\n"
+                - "  MEASURE(`Sessions 28-Day Moving Average`) AS sessions_28d_avg\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "WHERE `Financial Year` = CONCAT('FY', CAST(YEAR(CURRENT_DATE())\n"
+                - "        + CASE WHEN MONTH(CURRENT_DATE()) >= 7 THEN 1 ELSE 0 END AS STRING))\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY `Session Month`"
+
+            - id: eq-002
+              question:
+                - "Which acquisition channel brings the most sessions, and how well does each convert?"
+              sql:
+                - "SELECT\n"
+                - "  `Channel`,\n"
+                - "  `Channel Group`,\n"
+                - "  MEASURE(`Total Sessions`)   AS total_sessions,\n"
+                - "  MEASURE(`Bounce Rate`)      AS bounce_rate,\n"
+                - "  MEASURE(`Conversion Rate`)  AS conversion_rate\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY total_sessions DESC"
+
+            - id: eq-003
+              question:
+                - "Compare bounce rate for Paid Search versus Organic Search this financial year."
+              sql:
+                - "SELECT\n"
+                - "  `Channel`,\n"
+                - "  MEASURE(`Total Sessions`) AS total_sessions,\n"
+                - "  MEASURE(`Bounce Rate`)    AS bounce_rate\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "WHERE `Channel` IN ('Paid Search', 'Organic Search')\n"
+                - "  AND `Financial Year` = CONCAT('FY', CAST(YEAR(CURRENT_DATE())\n"
+                - "        + CASE WHEN MONTH(CURRENT_DATE()) >= 7 THEN 1 ELSE 0 END AS STRING))\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY bounce_rate DESC"
+
+            - id: eq-004
+              question:
+                - "Which content group has the highest goal-completion rate?"
+              sql:
+                - "SELECT\n"
+                - "  `Content Group`,\n"
+                - "  MEASURE(`Total Sessions`)           AS total_sessions,\n"
+                - "  MEASURE(`Conversion Rate`)          AS conversion_rate,\n"
+                - "  MEASURE(`Average Session Duration`) AS avg_duration_sec\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY conversion_rate DESC"
+
+            - id: eq-005
+              question:
+                - "Do returning visitors convert better than new visitors?"
+              sql:
+                - "SELECT\n"
+                - "  `Visitor Type`,\n"
+                - "  MEASURE(`Total Sessions`)   AS total_sessions,\n"
+                - "  MEASURE(`Conversion Rate`)  AS conversion_rate,\n"
+                - "  MEASURE(`Bounce Rate`)      AS bounce_rate\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY conversion_rate DESC"
+
+            - id: eq-006
+              question:
+                - "What were our key engagement numbers by financial year?"
+              sql:
+                - "SELECT\n"
+                - "  `Financial Year`,\n"
+                - "  MEASURE(`Total Sessions`)          AS total_sessions,\n"
+                - "  MEASURE(`Total Page Views`)        AS total_page_views,\n"
+                - "  MEASURE(`Bounce Rate`)             AS bounce_rate,\n"
+                - "  MEASURE(`Conversion Rate`)         AS conversion_rate,\n"
+                - "  MEASURE(`Returning Visitor Rate`)  AS returning_visitor_rate\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY `Financial Year`"
+
+            - id: eq-007
+              question:
+                - "Break down sessions and conversion by channel group for each quarter this financial year."
+              sql:
+                - "SELECT\n"
+                - "  `Financial Year Quarter`,\n"
+                - "  `Channel Group`,\n"
+                - "  MEASURE(`Total Sessions`)   AS total_sessions,\n"
+                - "  MEASURE(`Conversion Rate`)  AS conversion_rate\n"
+                - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                - "WHERE `Financial Year` = CONCAT('FY', CAST(YEAR(CURRENT_DATE())\n"
+                - "        + CASE WHEN MONTH(CURRENT_DATE()) >= 7 THEN 1 ELSE 0 END AS STRING))\n"
+                - "GROUP BY ALL\n"
+                - "ORDER BY `Financial Year Quarter`, total_sessions DESC"

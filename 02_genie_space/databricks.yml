@@ -1,0 +1,40 @@
+# =============================================================================
+# Workshop in a Box — Genie Space bundle
+# =============================================================================
+# Deploys a Databricks Genie space for the web_engagement metric view as code.
+# Assumes the metric view already exists in <catalog>.<schema> (module 01).
+#
+# The genie_spaces bundle resource was added in Databricks CLI v1.3.0 and works
+# only with the DIRECT deployment engine (set explicitly below). Run
+# `databricks --version`; upgrade with `brew upgrade databricks` if older.
+#
+# Deploy (from this 02_genie_space/ directory):
+#   databricks bundle deploy -t dev \
+#     --var="catalog=workshop,schema=firstname_lastname,warehouse_id=<your-wh-id>"
+# =============================================================================
+
+bundle:
+  name: bb-wiab-genie
+  databricks_cli_version: ">= 1.3.0"
+  # genie_spaces is a direct-engine-only resource.
+  engine: direct
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Shared workshop catalog holding the metric view.
+    default: workshop
+  schema:
+    description: Your personal schema (e.g. firstname_lastname) where web_engagement lives.
+  warehouse_id:
+    description: ID of the SQL warehouse the Genie space runs its queries on.
+  parent_path:
+    description: Workspace folder to create the Genie space under.
+    default: /Workspace/Users/${workspace.current_user.userName}
+
+targets:
+  dev:
+    mode: development
+    default: true

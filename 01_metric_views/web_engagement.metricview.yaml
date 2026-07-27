@@ -6,12 +6,12 @@ comment: >-
   bounce, and conversion questions, sliced by channel, content, or time.
 
 joins:
-  - name: channel
+  - name: dim_channel
     source: <catalog>.<schema>.dim_channel
-    on: source.channel_key = channel.channel_key
-  - name: page
+    on: source.channel_key = dim_channel.channel_key
+  - name: dim_page
     source: <catalog>.<schema>.dim_page
-    on: source.page_key = page.page_key
+    on: source.page_key = dim_page.page_key
 
 # ---------------------------------------------------------------------------
 # Dimensions — the ways you can slice the metrics. Natural-language names.
@@ -45,19 +45,19 @@ dimensions:
     comment: Australian financial-year quarter (Q1 = Jul–Sep … Q4 = Apr–Jun).
 
   - name: Channel
-    expr: channel.channel_name
+    expr: dim_channel.channel_name
     comment: Acquisition channel the visitor arrived through.
 
   - name: Channel Group
-    expr: channel.channel_group
+    expr: dim_channel.channel_group
     comment: Owned / Earned / Paid grouping of the channel.
 
   - name: Content Group
-    expr: page.content_group
+    expr: dim_page.content_group
     comment: Site section of the landing page (Homepage, Get Support, Learn, …).
 
   - name: Page Type
-    expr: page.page_type
+    expr: dim_page.page_type
     comment: Landing, article, or tool.
 
   - name: Visitor Type

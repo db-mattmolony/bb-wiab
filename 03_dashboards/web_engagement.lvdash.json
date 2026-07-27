@@ -1,0 +1,312 @@
+{
+  "datasets": [
+    {
+      "name": "kpis",
+      "displayName": "Overall KPIs",
+      "queryLines": [
+        "SELECT\n",
+        "  MEASURE(`Total Sessions`)         AS total_sessions,\n",
+        "  MEASURE(`Total Page Views`)       AS total_page_views,\n",
+        "  MEASURE(`Bounce Rate`)            AS bounce_rate,\n",
+        "  MEASURE(`Conversion Rate`)        AS conversion_rate,\n",
+        "  MEASURE(`Returning Visitor Rate`) AS returning_visitor_rate\n",
+        "FROM <catalog>.<schema>.web_engagement"
+      ]
+    },
+    {
+      "name": "monthly_trend",
+      "displayName": "Monthly sessions trend",
+      "queryLines": [
+        "SELECT\n",
+        "  `Session Month`                           AS session_month,\n",
+        "  MEASURE(`Total Sessions`)                 AS total_sessions,\n",
+        "  MEASURE(`Sessions 28-Day Moving Average`) AS sessions_28d_avg\n",
+        "FROM <catalog>.<schema>.web_engagement\n",
+        "GROUP BY ALL\n",
+        "ORDER BY session_month"
+      ]
+    },
+    {
+      "name": "by_channel",
+      "displayName": "By channel",
+      "queryLines": [
+        "SELECT\n",
+        "  `Channel`                  AS channel,\n",
+        "  `Channel Group`            AS channel_group,\n",
+        "  MEASURE(`Total Sessions`)  AS total_sessions,\n",
+        "  MEASURE(`Bounce Rate`)     AS bounce_rate,\n",
+        "  MEASURE(`Conversion Rate`) AS conversion_rate\n",
+        "FROM <catalog>.<schema>.web_engagement\n",
+        "GROUP BY ALL\n",
+        "ORDER BY total_sessions DESC"
+      ]
+    },
+    {
+      "name": "by_content",
+      "displayName": "By content group",
+      "queryLines": [
+        "SELECT\n",
+        "  `Content Group`            AS content_group,\n",
+        "  MEASURE(`Total Sessions`)  AS total_sessions,\n",
+        "  MEASURE(`Conversion Rate`) AS conversion_rate\n",
+        "FROM <catalog>.<schema>.web_engagement\n",
+        "GROUP BY ALL\n",
+        "ORDER BY conversion_rate DESC"
+      ]
+    },
+    {
+      "name": "by_visitor",
+      "displayName": "New vs returning",
+      "queryLines": [
+        "SELECT\n",
+        "  `Visitor Type`             AS visitor_type,\n",
+        "  MEASURE(`Total Sessions`)  AS total_sessions,\n",
+        "  MEASURE(`Conversion Rate`) AS conversion_rate\n",
+        "FROM <catalog>.<schema>.web_engagement\n",
+        "GROUP BY ALL\n",
+        "ORDER BY visitor_type"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Web Engagement",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": ["## Web Engagement"]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "subtitle",
+            "multilineTextboxSpec": {
+              "lines": ["Website sessions, engagement, and conversion over the web_engagement metric view."]
+            }
+          },
+          "position": {"x": 0, "y": 1, "width": 12, "height": 1}
+        },
+        {
+          "widget": {
+            "name": "kpi-total-sessions",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "kpis",
+                "fields": [{"name": "total_sessions", "expression": "`total_sessions`"}],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {"fieldName": "total_sessions", "displayName": "Total Sessions"}
+              },
+              "frame": {"title": "Total Sessions", "showTitle": true}
+            }
+          },
+          "position": {"x": 0, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-bounce-rate",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "kpis",
+                "fields": [{"name": "bounce_rate", "expression": "`bounce_rate`"}],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "bounce_rate",
+                  "displayName": "Bounce Rate",
+                  "format": {"type": "number-percent", "decimalPlaces": {"type": "max", "places": 1}}
+                }
+              },
+              "frame": {"title": "Bounce Rate", "showTitle": true}
+            }
+          },
+          "position": {"x": 4, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi-conversion-rate",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "kpis",
+                "fields": [{"name": "conversion_rate", "expression": "`conversion_rate`"}],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "conversion_rate",
+                  "displayName": "Conversion Rate",
+                  "format": {"type": "number-percent", "decimalPlaces": {"type": "max", "places": 1}}
+                }
+              },
+              "frame": {"title": "Conversion Rate", "showTitle": true}
+            }
+          },
+          "position": {"x": 8, "y": 2, "width": 4, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "sessions-trend",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "monthly_trend",
+                "fields": [
+                  {"name": "session_month", "expression": "`session_month`"},
+                  {"name": "total_sessions", "expression": "`total_sessions`"},
+                  {"name": "sessions_28d_avg", "expression": "`sessions_28d_avg`"}
+                ],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "session_month", "scale": {"type": "temporal"}, "displayName": "Month"},
+                "y": {"fieldName": "total_sessions", "scale": {"type": "quantitative"}, "displayName": "Sessions"}
+              },
+              "frame": {"title": "Sessions by month", "showTitle": true}
+            }
+          },
+          "position": {"x": 0, "y": 5, "width": 12, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "sessions-by-channel",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "by_channel",
+                "fields": [
+                  {"name": "channel", "expression": "`channel`"},
+                  {"name": "total_sessions", "expression": "`total_sessions`"}
+                ],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "channel", "scale": {"type": "categorical"}, "displayName": "Channel"},
+                "y": {"fieldName": "total_sessions", "scale": {"type": "quantitative"}, "displayName": "Sessions"}
+              },
+              "frame": {"title": "Sessions by channel", "showTitle": true}
+            }
+          },
+          "position": {"x": 0, "y": 10, "width": 4, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "conversion-by-content",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "by_content",
+                "fields": [
+                  {"name": "content_group", "expression": "`content_group`"},
+                  {"name": "conversion_rate", "expression": "`conversion_rate`"}
+                ],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {"fieldName": "content_group", "scale": {"type": "categorical"}, "displayName": "Content Group"},
+                "y": {"fieldName": "conversion_rate", "scale": {"type": "quantitative"}, "displayName": "Conversion Rate"}
+              },
+              "frame": {"title": "Conversion rate by content group", "showTitle": true}
+            }
+          },
+          "position": {"x": 4, "y": 10, "width": 4, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "sessions-by-visitor",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "by_visitor",
+                "fields": [
+                  {"name": "visitor_type", "expression": "`visitor_type`"},
+                  {"name": "total_sessions", "expression": "`total_sessions`"}
+                ],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {"fieldName": "total_sessions", "scale": {"type": "quantitative"}, "displayName": "Sessions"},
+                "color": {"fieldName": "visitor_type", "scale": {"type": "categorical"}, "displayName": "Visitor Type"}
+              },
+              "frame": {"title": "New vs returning sessions", "showTitle": true}
+            }
+          },
+          "position": {"x": 8, "y": 10, "width": 4, "height": 5}
+        },
+        {
+          "widget": {
+            "name": "channel-table",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "by_channel",
+                "fields": [
+                  {"name": "channel", "expression": "`channel`"},
+                  {"name": "channel_group", "expression": "`channel_group`"},
+                  {"name": "total_sessions", "expression": "`total_sessions`"},
+                  {"name": "bounce_rate", "expression": "`bounce_rate`"},
+                  {"name": "conversion_rate", "expression": "`conversion_rate`"}
+                ],
+                "disaggregated": true
+              }
+            }],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {"fieldName": "channel", "displayName": "Channel"},
+                  {"fieldName": "channel_group", "displayName": "Channel Group"},
+                  {"fieldName": "total_sessions", "displayName": "Sessions"},
+                  {"fieldName": "bounce_rate", "displayName": "Bounce Rate"},
+                  {"fieldName": "conversion_rate", "displayName": "Conversion Rate"}
+                ]
+              },
+              "frame": {"title": "Channel detail", "showTitle": true}
+            }
+          },
+          "position": {"x": 0, "y": 15, "width": 12, "height": 6}
+        }
+      ]
+    }
+  ]
+}

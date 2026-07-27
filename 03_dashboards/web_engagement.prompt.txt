@@ -1,0 +1,53 @@
+PROMPT — generate the Web Engagement AI/BI dashboard
+====================================================
+Paste this into an AI assistant (or Databricks Assistant) to build the same
+AI/BI dashboard as web_engagement.lvdash.json. Replace <catalog> and <schema>
+with your own — the same ones your web_engagement metric view lives in.
+
+-------------------------------------------------------------------------------
+
+Build a Databricks AI/BI (Lakeview) dashboard over the Unity Catalog metric view
+<catalog>.<schema>.web_engagement. This is a metric view, so:
+
+- Every measure must be wrapped in MEASURE(...) and referenced by its
+  backtick-quoted name; dimensions are also backtick-quoted. SELECT * is not
+  supported.
+- IMPORTANT: MEASURE() cannot go in a widget's field expression. Do all
+  aggregation in the DATASET SQL, alias each result to a plain snake_case column
+  (e.g. MEASURE(`Bounce Rate`) AS bounce_rate), and have widgets reference those
+  plain aliases as simple fields.
+- Test every dataset query with execute_sql before building the widgets.
+
+Create these datasets (one SELECT each, fully-qualified table name):
+1. kpis — a single-row summary: total_sessions, total_page_views, bounce_rate,
+   conversion_rate, returning_visitor_rate (each a MEASURE(...) with no GROUP BY).
+2. monthly_trend — session_month (the `Session Month` dimension), total_sessions,
+   and sessions_28d_avg (from `Sessions 28-Day Moving Average`); GROUP BY ALL,
+   ordered by month.
+3. by_channel — channel, channel_group, total_sessions, bounce_rate,
+   conversion_rate; GROUP BY ALL, ordered by total_sessions desc.
+4. by_content — content_group, total_sessions, conversion_rate; GROUP BY ALL,
+   ordered by conversion_rate desc.
+5. by_visitor — visitor_type (from `Visitor Type`), total_sessions,
+   conversion_rate; GROUP BY ALL.
+
+Lay the dashboard out on a single canvas page (12-column grid, every row filling
+width 12, no gaps):
+- Row 1: a title text widget ("Web Engagement") full width.
+- Row 2: a subtitle text widget full width.
+- Row 3: three KPI counters (width 4 each) — Total Sessions, Bounce Rate,
+  Conversion Rate. Format the two rates as percentages with 1 decimal place.
+- Row 4: a full-width line chart of total_sessions by session_month (temporal x).
+- Row 5: three charts side by side (width 4 each) — a bar of sessions by channel,
+  a bar of conversion_rate by content group, and a pie of sessions by visitor
+  type (colour by visitor_type).
+- Row 6: a full-width table of the by_channel dataset (channel, channel group,
+  sessions, bounce rate, conversion rate).
+
+Use counter widgets at spec version 2, charts at version 3, tables at version 2.
+Keep chart grouping/colour dimensions to a small number of distinct values.
+Make sure each widget's field name in query.fields exactly matches the fieldName
+used in its encodings.
+
+Finally, deploy it with the dashboard management tool (create_or_update) to my
+workspace and give me the URL.
