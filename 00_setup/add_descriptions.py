@@ -1,0 +1,144 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Workshop in a Box — Add Table & Column Descriptions (Governance)
+# MAGIC
+# MAGIC Applies meaningful **table and column descriptions** to the three tables created by
+# MAGIC `generate_synthetic_data.py`, using `COMMENT ON TABLE` and `ALTER TABLE ... ALTER COLUMN`.
+# MAGIC
+# MAGIC > **Set your target below.** Edit the two placeholder values in the next cell to your own
+# MAGIC > `CATALOG` and `SCHEMA` (the `firstname_lastname` schema you generated data into), then Run All.
+# MAGIC
+# MAGIC This is **Module 1 (Governance)**. Well-described assets are easier to discover, and the
+# MAGIC descriptions feed Genie's understanding and make your metric views and dashboards
+# MAGIC self-explanatory. In the live session, try the **✨ AI-generate description** button in
+# MAGIC Catalog Explorer first and review its suggestions — this notebook is the curated version.
+# MAGIC
+# MAGIC **Descriptions follow the Genie best practices.** They read as natural language, not
+# MAGIC labelled fields — but a strong *table* description still works in what the table represents,
+# MAGIC the kinds of questions it should be used for, how rows come to exist and any rules that
+# MAGIC apply, and how it relates to the other tables. A strong *column* description says what the
+# MAGIC field is and, where useful, when to use it. (Synonyms are another strong matching lever,
+# MAGIC but they live in the Genie Space UI, not in Unity Catalog comments — add those in Module 3.)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 1. Set your catalog and schema
+# MAGIC
+# MAGIC 👇 **Edit these two values** — replace the placeholders with your own.
+
+# COMMAND ----------
+
+# ┌──────────────────────────────────────────────────────────────────┐
+# │  EDIT THESE TWO VALUES                                             │
+# └──────────────────────────────────────────────────────────────────┘
+CATALOG = "workshop"          # the shared workshop catalog
+SCHEMA  = "firstname_lastname"  # <-- CHANGE to your personal schema, e.g. "jane_smith"
+
+# COMMAND ----------
+
+if SCHEMA == "firstname_lastname":
+    raise ValueError(
+        "SCHEMA is still the placeholder 'firstname_lastname'. "
+        "Edit the cell above to your own schema (e.g. 'jane_smith') before running."
+    )
+
+spark.sql(f"USE CATALOG `{CATALOG}`")
+spark.sql(f"USE SCHEMA `{SCHEMA}`")
+print(f"Applying descriptions to {CATALOG}.{SCHEMA}")
+
+
+def set_column_comment(table, column, comment):
+    """Apply a column comment, escaping single quotes for the SQL string literal."""
+    safe = comment.replace("'", "''")
+    spark.sql(f"ALTER TABLE {table} ALTER COLUMN {column} COMMENT '{safe}'")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 2. `dim_channel` — table & column descriptions
+
+# COMMAND ----------
+
+spark.sql("""
+COMMENT ON TABLE dim_channel IS
+'This table lists the acquisition channels a website visitor can arrive through, such as Organic Search, Direct, Paid Search, Social, Email, and Referral, along with the Owned/Earned/Paid group each belongs to. It is the reference table to use whenever a question breaks web sessions down by channel or channel group, for example sessions by channel or which channel converts best. Each channel is recorded as a single row and relates to many rows in fact_web_sessions through channel_key; the table holds no session events itself. This is synthetic workshop data.'
+""")
+
+for col, comment in {
+    "channel_key":          "Surrogate key that uniquely identifies the acquisition channel. Used to relate a channel to the sessions that came through it; it is an identifier, not a value to display or aggregate.",
+    "channel_name":         "Acquisition channel a visitor arrived through: Organic Search, Direct, Paid Search, Social, Email, or Referral. Use this when a question groups or filters by channel.",
+    "channel_group":        "Higher-level grouping of the channel: Owned (Direct, Email), Earned (Organic Search, Social, Referral), or Paid (Paid Search). Use for Owned/Earned/Paid breakdowns.",
+    "weight":               "Synthetic generation parameter: the channel's relative share of total sessions. Not a business metric — do not report it to users.",
+    "base_bounce_rate":     "Synthetic generation parameter: the baseline bounce probability used to generate sessions for this channel. Not a business metric and should not be reported as the bounce rate — the actual bounce rate is measured from the session records.",
+    "base_conversion_rate": "Synthetic generation parameter: the baseline goal-completion probability used to generate sessions for this channel. Not a business metric and should not be reported as the conversion rate — the actual conversion rate is measured from the session records.",
+}.items():
+    set_column_comment("dim_channel", col, comment)
+
+print("dim_channel described.")
+display(spark.sql("DESCRIBE TABLE dim_channel"))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 3. `dim_page` — table & column descriptions
+
+# COMMAND ----------
+
+spark.sql("""
+COMMENT ON TABLE dim_page IS
+'This table lists the landing pages and content items on the website, each rolled up into a content group such as Homepage, Get Support, Learn, Research, Get Involved, or About, and classified by page type. It is the reference table to use when a question breaks sessions down by page, content group, or page type, for example which content group has the highest conversion rate. Each page is recorded as a single row and relates to many rows in fact_web_sessions through page_key, where it represents the landing page of the session; the table holds no session events itself. This is synthetic workshop data.'
+""")
+
+for col, comment in {
+    "page_key":        "Surrogate key that uniquely identifies the page. Used to relate a page to the sessions that landed on it; it is an identifier, not a value to display or aggregate.",
+    "page_title":      "Title of the landing page or content item as shown on the website. Use when a question names or lists individual pages.",
+    "content_group":   "Section of the site the page belongs to: Homepage, Get Support, Learn, Research, Get Involved, or About. Use this for questions about site sections rather than individual pages.",
+    "page_type":       "Kind of page: 'landing' (section entry point), 'article' (content read), or 'tool' (interactive). Use to compare engagement across page types.",
+    "traffic_weight":  "Synthetic generation parameter: the page's relative share of landing sessions. Not a business metric — do not report it to users.",
+    "duration_mult":   "Synthetic generation parameter: multiplier applied to session duration so content-heavy pages hold attention longer. Not a business metric.",
+}.items():
+    set_column_comment("dim_page", col, comment)
+
+print("dim_page described.")
+display(spark.sql("DESCRIBE TABLE dim_page"))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 4. `fact_web_sessions` — table & column descriptions
+
+# COMMAND ----------
+
+spark.sql("""
+COMMENT ON TABLE fact_web_sessions IS
+'This table covers data relating to website sessions, describing how visitors engage with the site through their session duration and page views, and what they do through bounce and goal completion. It is the primary table to be used for calculating figures relating to website traffic, engagement, bounce, and conversion, including session counts, trends over time, and breakdowns by channel or content. A row is added whenever a visitor has a session on the website. A session is a bounce when it has a single page view and no goal completion, and it is a conversion when goal_completed is true; a bounced session never converts. Each session is recorded as a single row, tied to a single acquisition channel through channel_key in dim_channel and a single landing page through page_key in dim_page. This is synthetic workshop data.'
+""")
+
+for col, comment in {
+    "session_id":            "Unique identifier for the website session. Primary key; one row per visit. Use to count sessions (COUNT of session_id = total sessions).",
+    "session_date":          "Calendar date the session occurred. Use for any time-based question; month, quarter, and AU fiscal year are derived downstream in the metric view, so trends should go through those.",
+    "channel_key":           "Identifies the acquisition channel the visitor arrived through. Relevant when a question groups or filters sessions by channel or by the Owned/Earned/Paid channel group.",
+    "page_key":              "Identifies the landing page for the session. Relevant when a question groups or filters sessions by page, content group, or page type.",
+    "session_duration_sec":  "Total length of the session in seconds. Use for engagement questions such as average session duration; bounced sessions are short by definition.",
+    "page_views":            "Number of pages viewed during the session (always 1 for a bounce). Use for depth-of-engagement questions.",
+    "is_bounce":             "True if the session had a single page view and no goal completion. Use for bounce-rate questions (bounce rate = share of sessions where is_bounce is true).",
+    "is_returning_visitor":  "True if the visitor had been to the site before (vs a first-time visitor). Use to compare new vs returning audiences; returning visitors convert at a higher rate.",
+    "goal_completed":        "True if the session completed a defined conversion goal (e.g. a sign-up or key action) — this DEFINES a conversion. Use for conversion / goal-completion-rate questions. Only non-bounce sessions can be true.",
+}.items():
+    set_column_comment("fact_web_sessions", col, comment)
+
+print("fact_web_sessions described.")
+display(spark.sql("DESCRIBE TABLE fact_web_sessions"))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Done ✅
+# MAGIC
+# MAGIC All three tables now carry table- and column-level descriptions. Check them in **Catalog
+# MAGIC Explorer** — they show up in search, in Genie's understanding of the data, and in the
+# MAGIC metric view and dashboard you build next.
+# MAGIC
+# MAGIC **Optional next step:** add **tags** (e.g. `layer` = `gold`, `domain` = `web_analytics`) and
+# MAGIC mark the tables **Certified** so trusted assets surface first in search and Genie.
