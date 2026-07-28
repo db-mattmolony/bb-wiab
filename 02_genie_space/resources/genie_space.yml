@@ -26,19 +26,19 @@ resources:
         # --- Starter prompts shown to consumers in the space -----------------
         config:
           sample_questions:
-            - id: sq-001
+            - id: 15396d818b6e485ab2e8ca2bfe777835
               question:
                 - "How many sessions did we have each month this financial year?"
-            - id: sq-002
+            - id: 713ef8cc4fba4544a0a4a6f4b4bcdb84
               question:
                 - "Which channel brings the most sessions, and how well does each convert?"
-            - id: sq-003
+            - id: 8396ac585ac74a7db2c17db8d204e432
               question:
                 - "What is the bounce rate for Paid Search versus Organic Search this financial year?"
-            - id: sq-004
+            - id: dbccfcc204834ead8ec2cf7c65f8cdf4
               question:
                 - "Which content group has the highest conversion rate?"
-            - id: sq-005
+            - id: e2c36ae546b34d50a58c0e7247ba1fc0
               question:
                 - "Do returning visitors convert better than new visitors?"
 
@@ -50,27 +50,21 @@ resources:
         # --- Instructions ----------------------------------------------------
         instructions:
           text_instructions:
-            - id: ti-001
+            # High-level scope + the one behavioural rule that can't live in the
+            # metric view. Definitions, MEASURE() mechanics, and the AU FY are
+            # engineered into the metric view (its single source of truth), so
+            # they are deliberately NOT restated here (see Genie best practices).
+            - id: f6603848111f4c958cfbaac882c75427
               content:
-                - "You answer questions about website digital-engagement for a not-for-profit's public website.\n"
-                - "This is non-sensitive web-traffic data only — it contains nothing about mental health, crisis contacts, or individuals. Do not infer or discuss any such topics.\n"
+                - "Website engagement analytics for a not-for-profit's public website — sessions, engagement, bounce, and conversion, sliced by channel, content, and Australian financial year.\n"
                 - "\n"
-                - "The only data source is the metric view web_engagement, where each row of the underlying fact is one website session. It is the single source of truth for all KPIs.\n"
-                - "Always query measures with the MEASURE() function and reference dimensions by their backtick-quoted names — never re-derive a metric with your own SQL. Example: SELECT `Channel`, MEASURE(`Conversion Rate`) FROM ... GROUP BY ALL.\n"
-                - "\n"
-                - "Definitions to use consistently:\n"
-                - "- A session is a bounce when it had a single page view and no goal completion.\n"
-                - "- A conversion is a session where a goal was completed; bounced sessions never convert.\n"
-                - "- 'New' vs 'Returning' comes from the Visitor Type dimension.\n"
-                - "- The financial year is the Australian FY (1 July to 30 June); use the `Financial Year` dimension (e.g. FY2026) and `Financial Year Quarter`, not the calendar year, unless the user explicitly asks for calendar year.\n"
-                - "\n"
-                - "Prefer the patterns in the example SQL queries. If the data cannot answer a question, say so plainly rather than guessing."
+                - "This is non-sensitive web-traffic data only; it contains nothing about mental health, crisis contacts, or individuals. Do not infer or discuss any such topics."
 
           # --- Example SQL (trusted assets) ---------------------------------
           # Ported from example_queries.sql. Each pairs an NL question with vetted
           # SQL over the metric view. Genie marks exact-text reuse as "Trusted".
           example_question_sqls:
-            - id: eq-001
+            - id: 1e7903d0576b4d65b795127a8fab84dc
               question:
                 - "How many sessions did we have each month this financial year, and how are they trending?"
               sql:
@@ -84,7 +78,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY `Session Month`"
 
-            - id: eq-002
+            - id: 48d2b12d67a04d0da4cd8f76aa7b88e9
               question:
                 - "Which acquisition channel brings the most sessions, and how well does each convert?"
               sql:
@@ -98,7 +92,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY total_sessions DESC"
 
-            - id: eq-003
+            - id: 59682de8900f4f81a1f0fe321c67b173
               question:
                 - "Compare bounce rate for Paid Search versus Organic Search this financial year."
               sql:
@@ -113,7 +107,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY bounce_rate DESC"
 
-            - id: eq-004
+            - id: 68b8a5eca66a43e9a206d21d2546202f
               question:
                 - "Which content group has the highest goal-completion rate?"
               sql:
@@ -126,7 +120,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY conversion_rate DESC"
 
-            - id: eq-005
+            - id: 6aebb7c229304e218213dea5867e292c
               question:
                 - "Do returning visitors convert better than new visitors?"
               sql:
@@ -139,7 +133,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY conversion_rate DESC"
 
-            - id: eq-006
+            - id: 8eb270090e8540aaa87166734c624e24
               question:
                 - "What were our key engagement numbers by financial year?"
               sql:
@@ -154,7 +148,7 @@ resources:
                 - "GROUP BY ALL\n"
                 - "ORDER BY `Financial Year`"
 
-            - id: eq-007
+            - id: a6985b9041b9414785ee50975f128c74
               question:
                 - "Break down sessions and conversion by channel group for each quarter this financial year."
               sql:
@@ -168,3 +162,56 @@ resources:
                 - "        + CASE WHEN MONTH(CURRENT_DATE()) >= 7 THEN 1 ELSE 0 END AS STRING))\n"
                 - "GROUP BY ALL\n"
                 - "ORDER BY `Financial Year Quarter`, total_sessions DESC"
+
+        # --- Benchmarks (evaluation Q&A pairs) -----------------------------
+        # Ground-truth question/SQL pairs the Genie eval run scores the space
+        # against: it runs Genie's generated SQL and compares its result set to
+        # the SQL below. Kept deterministic (no CURRENT_DATE) so scores don't
+        # drift over time. IDs are 32-char lowercase hex and sorted by id.
+        benchmarks:
+          questions:
+            - id: a72ead2cb54d4523981ae0f543c7351b
+              question:
+                - "Which acquisition channel brings the most sessions, and how well does each convert?"
+              answer:
+                - format: SQL
+                  content:
+                    - "SELECT\n"
+                    - "  `Channel`,\n"
+                    - "  `Channel Group`,\n"
+                    - "  MEASURE(`Total Sessions`)   AS total_sessions,\n"
+                    - "  MEASURE(`Bounce Rate`)      AS bounce_rate,\n"
+                    - "  MEASURE(`Conversion Rate`)  AS conversion_rate\n"
+                    - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                    - "GROUP BY ALL\n"
+                    - "ORDER BY total_sessions DESC"
+
+            - id: bcf57fc06ba844c78b956af18a175f87
+              question:
+                - "Which content group has the highest goal-completion rate?"
+              answer:
+                - format: SQL
+                  content:
+                    - "SELECT\n"
+                    - "  `Content Group`,\n"
+                    - "  MEASURE(`Total Sessions`)           AS total_sessions,\n"
+                    - "  MEASURE(`Conversion Rate`)          AS conversion_rate,\n"
+                    - "  MEASURE(`Average Session Duration`) AS avg_duration_sec\n"
+                    - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                    - "GROUP BY ALL\n"
+                    - "ORDER BY conversion_rate DESC"
+
+            - id: c30cb908bfd34fb8bb187d903cc49711
+              question:
+                - "Do returning visitors convert better than new visitors?"
+              answer:
+                - format: SQL
+                  content:
+                    - "SELECT\n"
+                    - "  `Visitor Type`,\n"
+                    - "  MEASURE(`Total Sessions`)   AS total_sessions,\n"
+                    - "  MEASURE(`Conversion Rate`)  AS conversion_rate,\n"
+                    - "  MEASURE(`Bounce Rate`)      AS bounce_rate\n"
+                    - "FROM ${var.catalog}.${var.schema}.web_engagement\n"
+                    - "GROUP BY ALL\n"
+                    - "ORDER BY conversion_rate DESC"
