@@ -19,11 +19,18 @@ joins:
 dimensions:
   - name: Session Date
     expr: source.session_date
-    comment: Calendar date the session occurred.
+    comment: >-
+      The calendar date on which a website session occurred. Use to slice or
+      filter metrics by individual day, for day-level trends, or when a question
+      names a specific date or date range ("on 3 March", "since last week").
+      Synonyms: date, day, visit date, session day.
 
   - name: Session Month
     expr: DATE_TRUNC('MONTH', source.session_date)
-    comment: First day of the month the session occurred, for monthly trends.
+    comment: >-
+      The first day of the calendar month in which the session occurred. Use for
+      month-over-month trends or when a question asks for results "by month" or
+      "each month". Synonyms: month, monthly, calendar month.
 
   # Australian financial year (1 July – 30 June). A session on/after 1 July
   # belongs to the FY labelled with the following calendar year, e.g. a session
@@ -33,7 +40,13 @@ dimensions:
     expr: >-
       CONCAT('FY', CAST(YEAR(source.session_date)
         + CASE WHEN MONTH(source.session_date) >= 7 THEN 1 ELSE 0 END AS STRING))
-    comment: Australian financial year (1 Jul – 30 Jun), e.g. FY2026.
+    comment: >-
+      The Australian financial year the session falls in (1 Jul – 30 Jun),
+      labelled by the calendar year it ends in, e.g. a session in Aug 2025 is
+      "FY2026". Use whenever a question mentions "financial year", "FY", or
+      "this/last year" in a reporting sense — this is the default year grain, so
+      prefer it over the calendar year unless the user explicitly asks for
+      calendar year. Synonyms: FY, fiscal year, reporting year, financial year.
 
   - name: Financial Year Quarter
     expr: >-
@@ -42,27 +55,52 @@ dimensions:
           WHEN MONTH(source.session_date) >= 7 THEN (MONTH(source.session_date) - 7) DIV 3 + 1
           ELSE (MONTH(source.session_date) + 5) DIV 3 + 1
         END AS STRING))
-    comment: Australian financial-year quarter (Q1 = Jul–Sep … Q4 = Apr–Jun).
+    comment: >-
+      The quarter within the Australian financial year (Q1 = Jul–Sep, Q2 =
+      Oct–Dec, Q3 = Jan–Mar, Q4 = Apr–Jun). Use for quarterly breakdowns or
+      trends within a financial year; pair with Financial Year to identify a
+      specific quarter. Synonyms: quarter, FY quarter, fiscal quarter, Q1–Q4.
 
   - name: Channel
     expr: dim_channel.channel_name
-    comment: Acquisition channel the visitor arrived through.
+    comment: >-
+      The specific acquisition channel a visitor arrived through, e.g. Organic
+      Search, Paid Search, Direct, Email, Social. Use to slice, filter, or
+      compare traffic and performance by individual channel, or when a named
+      channel appears in the question. For higher-level rollups use Channel
+      Group instead. Synonyms: acquisition channel, traffic source, source,
+      marketing channel.
 
   - name: Channel Group
     expr: dim_channel.channel_group
-    comment: Owned / Earned / Paid grouping of the channel.
+    comment: >-
+      The Owned / Earned / Paid classification that groups individual channels.
+      Use for higher-level source breakdowns ("owned vs paid traffic") rather
+      than a single named channel. Synonyms: channel type, channel category,
+      media type, source group.
 
   - name: Content Group
     expr: dim_page.content_group
-    comment: Site section of the landing page (Homepage, Get Support, Learn, …).
+    comment: >-
+      The site section of the landing page, e.g. Homepage, Get Support, Learn.
+      Use to analyse engagement or conversion by area of the website, or when a
+      question names a site section. Synonyms: content category, site section,
+      page group, website section.
 
   - name: Page Type
     expr: dim_page.page_type
-    comment: Landing, article, or tool.
+    comment: >-
+      The format of the landing page — Landing, Article, or Tool. Use when
+      comparing behaviour across page formats rather than site sections (use
+      Content Group for the latter). Synonyms: page category, page format,
+      page kind.
 
   - name: Visitor Type
     expr: CASE WHEN source.is_returning_visitor THEN 'Returning' ELSE 'New' END
-    comment: Whether the visitor is new or returning.
+    comment: >-
+      Whether the session came from a New or a Returning visitor. Use for
+      new-versus-returning comparisons and audience/loyalty questions. Synonyms:
+      new vs returning, visitor status, audience type, new or returning visitor.
 
 # ---------------------------------------------------------------------------
 # Measures — always queried via MEASURE(`name`).
@@ -72,7 +110,12 @@ measures:
   - name: Total Sessions
     expr: COUNT(1)
     display_name: Total Sessions
-    comment: Total number of website sessions.
+    comment: >-
+      The count of website sessions (one row of the underlying fact = one
+      session). This is the base traffic-volume metric; use it for "how many
+      sessions / visits / how much traffic" and as the denominator behind the
+      rate measures. Synonyms: sessions, visits, traffic, session count, visit
+      count.
     format:
       type: number
       decimal_places:
@@ -83,7 +126,11 @@ measures:
   - name: Total Page Views
     expr: SUM(source.page_views)
     display_name: Total Page Views
-    comment: Total pages viewed across all sessions.
+    comment: >-
+      The total number of pages viewed across all sessions. Use for
+      content-consumption volume ("how many pages were viewed") and alongside
+      Total Sessions to gauge pages per session. Synonyms: page views,
+      pageviews, pages viewed, page impressions.
     format:
       type: number
       decimal_places:
@@ -94,7 +141,11 @@ measures:
   - name: Average Session Duration
     expr: AVG(source.session_duration_sec)
     display_name: Avg Session Duration (sec)
-    comment: Average session length in seconds.
+    comment: >-
+      The mean length of a session in seconds. Use for engagement or
+      stickiness questions ("how long do visitors stay", "average time on
+      site"). Synonyms: avg session length, time on site, dwell time, session
+      duration.
     format:
       type: number
       decimal_places:
@@ -105,7 +156,11 @@ measures:
   - name: Bounced Sessions
     expr: COUNT(1) FILTER (WHERE source.is_bounce)
     display_name: Bounced Sessions
-    comment: Sessions that ended after a single page view with no goal completion.
+    comment: >-
+      The count of sessions that ended after a single page view with no goal
+      completion. Use for absolute bounce volume ("how many sessions bounced");
+      for the proportion use Bounce Rate instead. Synonyms: bounces, single-page
+      sessions, bounced visits.
     format:
       type: number
       decimal_places:
@@ -116,7 +171,12 @@ measures:
   - name: Converted Sessions
     expr: COUNT(1) FILTER (WHERE source.goal_completed)
     display_name: Converted Sessions
-    comment: Sessions that completed a conversion goal.
+    comment: >-
+      The count of sessions that completed a conversion goal (bounced sessions
+      never convert). Use for absolute conversion volume ("how many
+      conversions / goal completions"); for the proportion use Conversion Rate
+      instead. Synonyms: conversions, goal completions, goals, converting
+      sessions.
     format:
       type: number
       decimal_places:
@@ -128,7 +188,12 @@ measures:
   - name: Bounce Rate
     expr: COUNT(1) FILTER (WHERE source.is_bounce) * 1.0 / COUNT(1)
     display_name: Bounce Rate
-    comment: Share of sessions that bounced.
+    comment: >-
+      The share of sessions that bounced (single page view, no goal completion).
+      Use for bounce quality by channel, content, visitor type, or time; it
+      re-aggregates correctly at any grain, so prefer it over dividing Bounced
+      Sessions yourself. Synonyms: bounce %, bounce percentage, exit rate,
+      drop-off rate.
     format:
       type: percentage
       decimal_places:
@@ -138,7 +203,12 @@ measures:
   - name: Conversion Rate
     expr: COUNT(1) FILTER (WHERE source.goal_completed) * 1.0 / COUNT(1)
     display_name: Conversion Rate
-    comment: Share of sessions that completed a goal.
+    comment: >-
+      The share of sessions that completed a goal. Use for conversion efficiency
+      or effectiveness questions by channel, content, visitor type, or time; it
+      re-aggregates correctly at any grain, so prefer it over dividing Converted
+      Sessions yourself. Synonyms: conversion %, conversion percentage,
+      goal-completion rate, CVR.
     format:
       type: percentage
       decimal_places:
@@ -148,7 +218,11 @@ measures:
   - name: Returning Visitor Rate
     expr: COUNT(1) FILTER (WHERE source.is_returning_visitor) * 1.0 / COUNT(1)
     display_name: Returning Visitor Rate
-    comment: Share of sessions from returning visitors.
+    comment: >-
+      The share of sessions that came from returning (rather than new) visitors.
+      Use for loyalty, retention, or repeat-audience questions; it re-aggregates
+      correctly at any grain. Synonyms: returning %, repeat visitor rate,
+      returning visitor share, retention rate.
     format:
       type: percentage
       decimal_places:
@@ -163,7 +237,12 @@ measures:
   - name: Sessions 28-Day Moving Average
     expr: COUNT(1)
     display_name: Sessions (28-Day Moving Avg)
-    comment: Average daily sessions over the trailing 28 days.
+    comment: >-
+      The average daily sessions over the trailing 28 days — a smoothed traffic
+      trend that damps day-to-day noise. Use when asked for a moving/rolling
+      average or a smoothed trend of sessions; query it grouped by Session Date.
+      Synonyms: 28-day moving average, rolling average sessions, smoothed
+      sessions, trailing average sessions.
     window:
       - order: Session Date
         range: trailing 28 day
