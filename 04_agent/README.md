@@ -17,6 +17,10 @@ choice). This keeps the workshop step light and focused on prompt + tool design.
 
 - `web_engagement_agent.prompt.txt` — the system prompt. Paste it into your agent's
   instructions / system-prompt field.
+- `example_questions_both_tools.txt` — questions that exercise both tools at once.
+- `01_agent_evaluation.py` — a Databricks notebook that evaluates the deployed agent
+  with MLflow 3 GenAI evaluation (grades existing traces, calls the live agent app,
+  and scores against a curated ground-truth set). See "Evaluate the agent" below.
 
 ## Prerequisites
 
@@ -53,3 +57,23 @@ Questions that exercise each tool:
   just noise?"
 - **Both:** "Which channel converts best, and is its edge over Paid Search
   statistically significant?"
+
+## Evaluate the agent
+
+Once you've built the agent as a **Databricks App** in the UI, run
+`01_agent_evaluation.py` to score it with
+[MLflow 3 GenAI evaluation](https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/).
+Set two widgets at the top:
+
+- `mlflow_experiment_name` — the MLflow experiment the agent logs traces to.
+- `agent_app_name` — the name of the deployed agent app.
+
+The notebook scores the agent three ways: (1) on its **existing traces**, (2) **live**
+by calling the deployed app over HTTP (OAuth token-exchange to the app's `/responses`
+endpoint), and (3) against a small **ground-truth** question set. Scorers include
+`RelevanceToQuery`, `Safety`, `ToolCallEfficiency`, `Correctness`, and two custom
+`Guidelines` judges (scope + significance-reporting). Results land in the experiment's
+**Evaluations** tab — use them to iterate on the system prompt and tool wiring.
+
+> Adapted from the Databricks AI workshops
+> [`01_simple_agent_evaluation`](https://github.com/AnanyaDBJ/databricks-ai-workshops/blob/main/simple/01_simple_agent_evaluation.ipynb).
