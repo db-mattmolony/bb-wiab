@@ -1,0 +1,52 @@
+EXAMPLE QUESTIONS — exercise BOTH tools in one answer
+=====================================================
+Each question below needs the agent to use BOTH of its tools:
+
+  • fn_top_content  — to rank content groups by sessions | conversion_rate |
+                      avg_duration (the "top N" part), and
+  • the Genie space — to analyse those content groups further (trend, breakdown,
+                      comparison, or a metric the function doesn't return).
+
+Neither tool alone answers these, so they're good for demonstrating that the
+agent plans, calls both, and combines the results.
+
+-------------------------------------------------------------------------------
+
+1. "What are our top 3 content groups by sessions, and how have their sessions
+    trended over this financial year?"
+    → fn_top_content('sessions', 3), then Genie for the monthly trend of those
+      content groups.
+
+2. "Show me the 5 best-converting content groups, then break their conversion
+    down by acquisition channel."
+    → fn_top_content('conversion_rate', 5), then Genie for conversion rate by
+      channel within those content groups.
+
+3. "Which 3 content groups hold attention longest, and do returning visitors
+    stay longer on them than new visitors?"
+    → fn_top_content('avg_duration', 3), then Genie to compare average session
+      duration by visitor type for those content groups.
+
+4. "Take our top 5 content groups by sessions — what's the bounce rate for each?"
+    → fn_top_content('sessions', 5), then Genie for bounce rate by content group
+      (bounce rate isn't returned by the function).
+
+5. "What are the top 3 content groups by conversion rate, and how did they
+    perform during the recent campaign period versus the rest of the year?"
+    → fn_top_content('conversion_rate', 3), then Genie for a period-over-period
+      comparison of those content groups.
+
+6. "Rank content groups by average session duration, then tell me which channel
+    sends the most traffic to the top one."
+    → fn_top_content('avg_duration', <n>), then Genie for sessions by channel for
+      the top content group.
+
+7. "Which 5 content groups get the most sessions, and how does their share of
+    total sessions compare this financial year versus last?"
+    → fn_top_content('sessions', 5), then Genie for each content group's share of
+      total sessions by financial year.
+
+8. "Give me the top 3 content groups by conversion, then show new vs returning
+    visitor conversion for each."
+    → fn_top_content('conversion_rate', 3), then Genie for conversion rate by
+      visitor type within those content groups.
