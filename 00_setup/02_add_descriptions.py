@@ -134,86 +134,90 @@ display(spark.sql("DESCRIBE TABLE fact_web_sessions"))
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 5. `fn_conversion_significance` — a governed SQL table function
+# MAGIC ## 5. `fn_conversion_significance` — a governed Python table function
 # MAGIC
-# MAGIC A reusable **SQL table function** that runs a two-proportion z-test on conversion rate
-# MAGIC between two acquisition channels. Like the descriptions above, it is a governed,
-# MAGIC well-commented asset in Unity Catalog — Genie, agents, and analysts can call it directly
-# MAGIC instead of re-deriving the statistics each time.
+# MAGIC A reusable **Python UC function** that runs a two-proportion z-test on conversion rate
+# MAGIC between two channels. Like the descriptions above, it is a governed, well-commented asset in
+# MAGIC Unity Catalog — Genie, agents, and analysts can call it directly instead of re-deriving the
+# MAGIC statistics each time.
 # MAGIC
 # MAGIC It answers something the metric view and Genie **can't**: they report the two conversion
 # MAGIC rates, but they don't tell you whether the difference between them is statistically real or
 # MAGIC just noise. That inference is what makes this a genuinely useful governed function.
+# MAGIC
+# MAGIC A Python UC function is scalar and sandboxed (it can't query tables), so the caller passes
+# MAGIC the four counts and the function does the maths with the standard-library `math` module.
 # MAGIC Built against your `CATALOG`.`SCHEMA` from the cell at the top.
 
 # COMMAND ----------
 
 spark.sql(f"""
 CREATE OR REPLACE FUNCTION `{CATALOG}`.`{SCHEMA}`.fn_conversion_significance(
-  p_channel_a STRING COMMENT 'First channel name to compare, e.g. "Email".',
-  p_channel_b STRING COMMENT 'Second channel name to compare, e.g. "Paid Search".'
+  sessions_a    INT COMMENT 'Channel A: total number of sessions (must be a positive integer).',
+  conversions_a INT COMMENT 'Channel A: number of those sessions that converted / completed the goal (0 to sessions_a).',
+  sessions_b    INT COMMENT 'Channel B: total number of sessions (must be a positive integer).',
+  conversions_b INT COMMENT 'Channel B: number of those sessions that converted / completed the goal (0 to sessions_b).'
 )
-RETURNS TABLE (
-  channel_a STRING, channel_b STRING,
-  sessions_a BIGINT, sessions_b BIGINT,
-  conv_rate_a DOUBLE, conv_rate_b DOUBLE,
-  rate_difference DOUBLE, z_score DOUBLE, p_value DOUBLE,
-  significant_at_95pct BOOLEAN
-)
-COMMENT 'Two-proportion z-test comparing conversion rate between two acquisition channels. Returns each channel''s sessions and conversion rate, the difference, the z-score, an (approximate) two-sided p-value, and whether the difference is statistically significant at 95%. Use this to judge whether a gap in conversion between two channels is real or just noise. This is statistical inference: the Genie space and web_engagement metric view can report the two conversion rates but cannot test whether their difference is significant.'
-RETURN
-  -- Per-channel counts. Kept parameter-free: a UDF parameter can't appear inside an
-  -- aggregate CASE, a correlated subquery, or a window frame, so we aggregate all
-  -- channels then pick A and B by row-level filter below.
-  WITH agg AS (
-    SELECT c.channel_name,
-           COUNT(*)                              AS n,
-           SUM(CAST(f.goal_completed AS DOUBLE)) AS conv
-    FROM `{CATALOG}`.`{SCHEMA}`.fact_web_sessions f
-    JOIN `{CATALOG}`.`{SCHEMA}`.dim_channel c USING (channel_key)
-    GROUP BY c.channel_name
-  ),
-  ab AS (
-    SELECT a.n AS n_a, a.conv AS c_a, b.n AS n_b, b.conv AS c_b
-    FROM (SELECT n, conv FROM agg WHERE channel_name = p_channel_a) a
-    CROSS JOIN (SELECT n, conv FROM agg WHERE channel_name = p_channel_b) b
-  ),
-  calc AS (
-    SELECT n_a, n_b,
-           c_a / n_a AS p_a,
-           c_b / n_b AS p_b,
-           (c_a + c_b) / (n_a + n_b) AS p_pool
-    FROM ab
-  ),
-  z AS (
-    SELECT n_a, n_b, p_a, p_b,
-           (p_a - p_b) / SQRT(p_pool * (1 - p_pool) * (1.0/n_a + 1.0/n_b)) AS zval
-    FROM calc
-  ),
-  approx AS (
-    -- Two-sided p-value = 1 - erf(|z|/sqrt(2)). Databricks SQL has no erf(), so erf is
-    -- approximated with Abramowitz & Stegun 7.1.26 (accurate to ~1e-7).
-    SELECT n_a, n_b, p_a, p_b, zval,
-           ABS(zval) / SQRT(2.0)                             AS t_in,
-           1.0 / (1.0 + 0.3275911 * (ABS(zval) / SQRT(2.0))) AS t
-    FROM z
-  )
-  SELECT
-    p_channel_a AS channel_a,
-    p_channel_b AS channel_b,
-    n_a AS sessions_a,
-    n_b AS sessions_b,
-    p_a AS conv_rate_a,
-    p_b AS conv_rate_b,
-    p_a - p_b AS rate_difference,
-    zval AS z_score,
-    (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * EXP(-t_in * t_in) AS p_value,
-    zval IS NOT NULL AND ABS(zval) > 1.959964 AS significant_at_95pct
-  FROM approx
+RETURNS STRUCT<
+  conv_rate_a: DOUBLE,
+  conv_rate_b: DOUBLE,
+  rate_difference: DOUBLE,
+  z_score: DOUBLE,
+  p_value: DOUBLE,
+  significant_at_95pct: BOOLEAN
+>
+LANGUAGE PYTHON
+COMMENT 'Tests whether the difference in conversion rate between two channels is statistically significant, using a two-proportion z-test. Inputs are each channel''s total sessions and converted sessions (four integers). Returns a struct: conv_rate_a and conv_rate_b (each channel''s conversion rate, 0-1), rate_difference (A minus B), z_score (the test statistic), p_value (two-sided), and significant_at_95pct (true when |z| > 1.96). Use this to judge whether a gap in conversion is real or just noise. This is statistical inference the Genie space and web_engagement metric view cannot do: they report the two conversion rates but cannot test whether the difference between them is significant. The function cannot read tables itself, so fetch the four counts first (e.g. from Genie) and pass them in. Returns NULL if either channel has zero or missing sessions.'
+AS $$
+import math
+
+if sessions_a is None or sessions_b is None or sessions_a <= 0 or sessions_b <= 0:
+    return None
+
+p_a = conversions_a / sessions_a
+p_b = conversions_b / sessions_b
+p_pool = (conversions_a + conversions_b) / (sessions_a + sessions_b)
+
+se = math.sqrt(p_pool * (1 - p_pool) * (1 / sessions_a + 1 / sessions_b))
+z = 0.0 if se == 0 else (p_a - p_b) / se
+
+# two-sided p-value from the standard normal: P(|Z| > |z|) = erfc(|z| / sqrt(2))
+p_value = math.erfc(abs(z) / math.sqrt(2))
+
+return {{
+    "conv_rate_a": p_a,
+    "conv_rate_b": p_b,
+    "rate_difference": p_a - p_b,
+    "z_score": z,
+    "p_value": p_value,
+    "significant_at_95pct": abs(z) > 1.959964,
+}}
+$$
 """)
 
 print("fn_conversion_significance created.")
-display(spark.sql(f"SELECT * FROM `{CATALOG}`.`{SCHEMA}`.fn_conversion_significance('Email', 'Paid Search')"))
+
+# Quick check — is Email's conversion edge over Paid Search significant? Pull the counts, then call.
+display(spark.sql(f"""
+WITH counts AS (
+  SELECT c.channel_name,
+         COUNT(*)                           AS n,
+         SUM(CAST(f.goal_completed AS INT)) AS conv
+  FROM `{CATALOG}`.`{SCHEMA}`.fact_web_sessions f
+  JOIN `{CATALOG}`.`{SCHEMA}`.dim_channel c USING (channel_key)
+  WHERE c.channel_name IN ('Email', 'Paid Search')
+  GROUP BY c.channel_name
+),
+ab AS (
+  SELECT MAX(CASE WHEN channel_name = 'Email'       THEN n    END) AS na,
+         MAX(CASE WHEN channel_name = 'Email'       THEN conv END) AS ca,
+         MAX(CASE WHEN channel_name = 'Paid Search' THEN n    END) AS nb,
+         MAX(CASE WHEN channel_name = 'Paid Search' THEN conv END) AS cb
+  FROM counts
+)
+SELECT `{CATALOG}`.`{SCHEMA}`.fn_conversion_significance(na, ca, nb, cb) AS test
+FROM ab
+"""))
 
 # COMMAND ----------
 

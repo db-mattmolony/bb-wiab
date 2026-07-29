@@ -67,7 +67,7 @@ print(f"Experiment id: {mlflow_experiment_id}")
 # MAGIC - **`Guidelines("scope")`** — stays on website-engagement analytics; never discusses mental
 # MAGIC   health, crisis, or individuals (this agent's data is synthetic web traffic only).
 # MAGIC - **`Guidelines("significance")`** — when asked whether a difference is significant, it states
-# MAGIC   the direction and whether it's significant at 95%, and treats the p-value as approximate.
+# MAGIC   the direction (which channel converts higher) and whether it's significant at 95%.
 # MAGIC
 # MAGIC > Multi-turn scorers (`ConversationCompleteness`, `ConversationalSafety`, `UserFrustration`)
 # MAGIC > are excluded — this agent is evaluated single-turn.
@@ -97,8 +97,7 @@ significance_guideline = Guidelines(
     guidelines=(
         "If the question asks whether a difference in conversion between two channels is "
         "significant, the response must state which channel converts higher, give the rate "
-        "difference, and say whether the difference is statistically significant at 95%. Any "
-        "p-value should be described as approximate."
+        "difference, and say whether the difference is statistically significant at 95%."
     ),
 )
 

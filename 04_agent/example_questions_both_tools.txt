@@ -1,56 +1,56 @@
 EXAMPLE QUESTIONS — exercise BOTH tools in one answer
 =====================================================
-Each question below needs the agent to use BOTH of its tools:
+Every significance question needs BOTH tools, by design:
 
-  • the Genie space           — to report conversion rates / find which channels to
-                                compare (descriptive analytics), and
-  • fn_conversion_significance — to run a two-proportion z-test on conversion rate
-                                between two channels and say whether the gap is real.
+  • the Genie space           — to report each channel's SESSIONS and CONVERSIONS
+                                (and which channels to compare), and
+  • fn_conversion_significance — to run a two-proportion z-test on those counts and
+                                say whether the gap is statistically real.
 
-Neither tool alone answers these: Genie gives the rates but can't test significance;
-the function tests significance but you often need Genie first to decide which two
-channels to compare. Good for showing the agent plans, calls both, and combines the
-results. Valid channel names: Organic Search, Direct, Paid Search, Social, Email,
-Referral.
+The function takes four numbers — sessions_a, conversions_a, sessions_b,
+conversions_b — NOT channel names, and it can't read the data itself. So the agent
+must first get the two channels' counts from Genie, then pass them to the function.
+Good for showing the agent plans, calls both, and combines the results. Valid
+channel names: Organic Search, Direct, Paid Search, Social, Email, Referral.
 
 -------------------------------------------------------------------------------
 
 1. "Which channel converts best, and is its edge over Paid Search statistically
     significant?"
-    → Genie for the best-converting channel, then
-      fn_conversion_significance('<that channel>', 'Paid Search').
+    → Genie for the best-converting channel and both channels' session/conversion
+      counts, then fn_conversion_significance(<best counts>, <Paid Search counts>).
 
 2. "Email looks like our strongest converter — is it significantly better than
     Direct, or could that be noise?"
-    → Genie to confirm Email's and Direct's conversion rates, then
-      fn_conversion_significance('Email', 'Direct').
+    → Genie for Email's and Direct's sessions + conversions, then
+      fn_conversion_significance(<Email counts>, <Direct counts>).
 
 3. "Rank our channels by conversion rate, then tell me whether the difference
     between the top two is real."
-    → Genie for the conversion-rate ranking, then
-      fn_conversion_significance('<1st>', '<2nd>') on the top two.
+    → Genie for the ranking and the top two channels' counts, then
+      fn_conversion_significance(<1st counts>, <2nd counts>).
 
 4. "How do Organic Search and Paid Search compare on conversion, and is the gap
     significant?"
-    → Genie for both conversion rates, then
-      fn_conversion_significance('Organic Search', 'Paid Search').
+    → Genie for both channels' sessions + conversions, then
+      fn_conversion_significance(<Organic counts>, <Paid Search counts>).
 
 5. "Which two channels have the closest conversion rates, and is there actually a
     meaningful difference between them?"
-    → Genie to find the two closest rates, then
+    → Genie to find the two closest and their counts, then
       fn_conversion_significance on that pair (expect NOT significant).
 
-6. "Our worst converter — is it significantly worse than the site average
-    performers like Organic Search?"
-    → Genie to identify the worst-converting channel, then
-      fn_conversion_significance('<worst>', 'Organic Search').
+6. "Our worst converter — is it significantly worse than a strong performer like
+    Organic Search?"
+    → Genie to identify the worst channel and pull both channels' counts, then
+      fn_conversion_significance(<worst counts>, <Organic counts>).
 
 7. "Compare conversion for Social versus Referral, and tell me if we can trust the
     difference."
-    → Genie for both rates and their sample sizes, then
-      fn_conversion_significance('Social', 'Referral').
+    → Genie for both channels' sessions + conversions, then
+      fn_conversion_significance(<Social counts>, <Referral counts>).
 
 8. "Show me the conversion rate for each channel this financial year, then test
     whether Email really beats Paid Search."
-    → Genie for per-channel conversion this financial year, then
-      fn_conversion_significance('Email', 'Paid Search').
+    → Genie for per-channel conversion (with counts) this financial year, then
+      fn_conversion_significance(<Email counts>, <Paid Search counts>).

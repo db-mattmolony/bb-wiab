@@ -5,9 +5,9 @@ questions using two governed tools from the earlier modules:
 
 1. the **Genie space** from `02_genie_space` (natural-language analytics over the
    `web_engagement` metric view), and
-2. the **`fn_conversion_significance` UC table function** created in
+2. the **`fn_conversion_significance` Python UC function** created in
    `00_setup/01_generate_synthetic_data.py` (two-proportion z-test on conversion
-   rate between two channels — statistical inference Genie can't do).
+   rate — statistical inference Genie can't do; you pass it the two channels' counts).
 
 This module is **prompt + docs only** — there's no bundle or code here. You attach
 the tools and paste the prompt in the UI (Agent Bricks or your agent framework of
@@ -38,7 +38,7 @@ The prompt assumes the agent has exactly these two tools:
 | Tool | What it is | Where it comes from |
 |---|---|---|
 | **Web Engagement (Genie)** | Genie space over the `web_engagement` metric view | `02_genie_space` |
-| **`fn_conversion_significance`** | UC table function: two-proportion z-test on conversion rate between two channels (z-score, p-value, 95% significance) | `00_setup/01_generate_synthetic_data.py` |
+| **`fn_conversion_significance`** | Python UC function: two-proportion z-test on conversion rate (takes each channel's session + conversion counts; returns z-score, p-value, 95% significance) | `00_setup/01_generate_synthetic_data.py` |
 
 In **Agent Bricks** (Multi-Agent Supervisor), add the Genie space as a Genie-space
 sub-agent and add `{catalog}.{schema}.fn_conversion_significance` as a Unity Catalog
