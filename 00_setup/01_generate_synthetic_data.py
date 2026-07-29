@@ -343,19 +343,29 @@ spark.sql(
       p_limit  INT    COMMENT 'How many content groups to return'
     )
     RETURNS TABLE (content_group STRING, metric_value DOUBLE)
-    COMMENT 'Top N website content groups ranked by the chosen engagement metric.'
+    COMMENT 'Top N website content groups ranked by the chosen engagement metric (sessions, conversion_rate, or avg_duration). Use for top/bottom-N content-group rankings; for trends, filters, time windows, or other dimensions use the web_engagement metric view instead.'
     RETURN
-      SELECT p.content_group,
-             CASE p_metric
-               WHEN 'sessions'        THEN CAST(COUNT(*) AS DOUBLE)
-               WHEN 'conversion_rate' THEN AVG(CAST(f.goal_completed AS DOUBLE))
-               WHEN 'avg_duration'    THEN AVG(f.session_duration_sec)
-             END AS metric_value
-      FROM `{catalog}`.`{schema}`.fact_web_sessions f
-      JOIN `{catalog}`.`{schema}`.dim_page p USING (page_key)
-      GROUP BY p.content_group
+      -- LIMIT must be a constant in Spark SQL, so a parameter can't be used there.
+      -- Instead rank the content groups with a window function and keep the top p_limit.
+      WITH ranked AS (
+        SELECT p.content_group,
+               CASE p_metric
+                 WHEN 'sessions'        THEN CAST(COUNT(*) AS DOUBLE)
+                 WHEN 'conversion_rate' THEN AVG(CAST(f.goal_completed AS DOUBLE))
+                 WHEN 'avg_duration'    THEN AVG(f.session_duration_sec)
+               END AS metric_value
+        FROM `{catalog}`.`{schema}`.fact_web_sessions f
+        JOIN `{catalog}`.`{schema}`.dim_page p USING (page_key)
+        GROUP BY p.content_group
+      )
+      SELECT content_group, metric_value
+      FROM (
+        SELECT content_group, metric_value,
+               ROW_NUMBER() OVER (ORDER BY metric_value DESC) AS rn
+        FROM ranked
+      )
+      WHERE rn <= p_limit
       ORDER BY metric_value DESC
-      LIMIT p_limit
     """
 )
 print(f"Created function {catalog}.{schema}.fn_top_content")
