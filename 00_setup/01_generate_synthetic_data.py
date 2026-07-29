@@ -327,5 +327,43 @@ display(
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC ## 7. UC function: `fn_top_content`
+# MAGIC
+# MAGIC A Unity Catalog table function that returns the top *N* content groups ranked by a chosen
+# MAGIC engagement metric (`sessions`, `conversion_rate`, or `avg_duration`). Created in your own
+# MAGIC `<catalog>.<schema>` so later modules (e.g. a Genie space or agent tool) can call it.
+
+# COMMAND ----------
+
+spark.sql(
+    f"""
+    CREATE OR REPLACE FUNCTION `{catalog}`.`{schema}`.fn_top_content(
+      p_metric STRING COMMENT 'One of: sessions | conversion_rate | avg_duration',
+      p_limit  INT    COMMENT 'How many content groups to return'
+    )
+    RETURNS TABLE (content_group STRING, metric_value DOUBLE)
+    COMMENT 'Top N website content groups ranked by the chosen engagement metric.'
+    RETURN
+      SELECT p.content_group,
+             CASE p_metric
+               WHEN 'sessions'        THEN CAST(COUNT(*) AS DOUBLE)
+               WHEN 'conversion_rate' THEN AVG(CAST(f.goal_completed AS DOUBLE))
+               WHEN 'avg_duration'    THEN AVG(f.session_duration_sec)
+             END AS metric_value
+      FROM `{catalog}`.`{schema}`.fact_web_sessions f
+      JOIN `{catalog}`.`{schema}`.dim_page p USING (page_key)
+      GROUP BY p.content_group
+      ORDER BY metric_value DESC
+      LIMIT p_limit
+    """
+)
+print(f"Created function {catalog}.{schema}.fn_top_content")
+
+# Quick check — top 5 content groups by sessions.
+display(spark.sql(f"SELECT * FROM `{catalog}`.`{schema}`.fn_top_content('sessions', 5)"))
+
+# COMMAND ----------
+
 
 

@@ -134,6 +134,42 @@ display(spark.sql("DESCRIBE TABLE fact_web_sessions"))
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ## 5. `fn_top_content` — a governed SQL table function
+# MAGIC
+# MAGIC A reusable **SQL table function** that ranks content groups by a chosen engagement metric.
+# MAGIC Like the descriptions above, it is a governed, well-commented asset in Unity Catalog — Genie
+# MAGIC and analysts can call it directly instead of re-writing the ranking logic each time.
+# MAGIC Built against your `CATALOG`.`SCHEMA` from the cell at the top.
+
+# COMMAND ----------
+
+spark.sql(f"""
+CREATE OR REPLACE FUNCTION `{CATALOG}`.`{SCHEMA}`.fn_top_content(
+  p_metric STRING COMMENT 'One of: sessions | conversion_rate | avg_duration',
+  p_limit  INT    COMMENT 'How many content groups to return'
+)
+RETURNS TABLE (content_group STRING, metric_value DOUBLE)
+COMMENT 'Top N website content groups ranked by the chosen engagement metric.'
+RETURN
+  SELECT p.content_group,
+         CASE p_metric
+           WHEN 'sessions'        THEN CAST(COUNT(*) AS DOUBLE)
+           WHEN 'conversion_rate' THEN AVG(CAST(f.goal_completed AS DOUBLE))
+           WHEN 'avg_duration'    THEN AVG(f.session_duration_sec)
+         END AS metric_value
+  FROM `{CATALOG}`.`{SCHEMA}`.fact_web_sessions f
+  JOIN `{CATALOG}`.`{SCHEMA}`.dim_page p USING (page_key)
+  GROUP BY p.content_group
+  ORDER BY metric_value DESC
+  LIMIT p_limit
+""")
+
+print("fn_top_content created.")
+display(spark.sql(f"SELECT * FROM `{CATALOG}`.`{SCHEMA}`.fn_top_content('sessions', 5)"))
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Done ✅
 # MAGIC
 # MAGIC All three tables now carry table- and column-level descriptions. Check them in **Catalog
