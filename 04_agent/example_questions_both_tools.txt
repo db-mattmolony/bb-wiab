@@ -2,51 +2,55 @@ EXAMPLE QUESTIONS — exercise BOTH tools in one answer
 =====================================================
 Each question below needs the agent to use BOTH of its tools:
 
-  • fn_top_content  — to rank content groups by sessions | conversion_rate |
-                      avg_duration (the "top N" part), and
-  • the Genie space — to analyse those content groups further (trend, breakdown,
-                      comparison, or a metric the function doesn't return).
+  • the Genie space           — to report conversion rates / find which channels to
+                                compare (descriptive analytics), and
+  • fn_conversion_significance — to run a two-proportion z-test on conversion rate
+                                between two channels and say whether the gap is real.
 
-Neither tool alone answers these, so they're good for demonstrating that the
-agent plans, calls both, and combines the results.
+Neither tool alone answers these: Genie gives the rates but can't test significance;
+the function tests significance but you often need Genie first to decide which two
+channels to compare. Good for showing the agent plans, calls both, and combines the
+results. Valid channel names: Organic Search, Direct, Paid Search, Social, Email,
+Referral.
 
 -------------------------------------------------------------------------------
 
-1. "What are our top 3 content groups by sessions, and how have their sessions
-    trended over this financial year?"
-    → fn_top_content('sessions', 3), then Genie for the monthly trend of those
-      content groups.
+1. "Which channel converts best, and is its edge over Paid Search statistically
+    significant?"
+    → Genie for the best-converting channel, then
+      fn_conversion_significance('<that channel>', 'Paid Search').
 
-2. "Show me the 5 best-converting content groups, then break their conversion
-    down by acquisition channel."
-    → fn_top_content('conversion_rate', 5), then Genie for conversion rate by
-      channel within those content groups.
+2. "Email looks like our strongest converter — is it significantly better than
+    Direct, or could that be noise?"
+    → Genie to confirm Email's and Direct's conversion rates, then
+      fn_conversion_significance('Email', 'Direct').
 
-3. "Which 3 content groups hold attention longest, and do returning visitors
-    stay longer on them than new visitors?"
-    → fn_top_content('avg_duration', 3), then Genie to compare average session
-      duration by visitor type for those content groups.
+3. "Rank our channels by conversion rate, then tell me whether the difference
+    between the top two is real."
+    → Genie for the conversion-rate ranking, then
+      fn_conversion_significance('<1st>', '<2nd>') on the top two.
 
-4. "Take our top 5 content groups by sessions — what's the bounce rate for each?"
-    → fn_top_content('sessions', 5), then Genie for bounce rate by content group
-      (bounce rate isn't returned by the function).
+4. "How do Organic Search and Paid Search compare on conversion, and is the gap
+    significant?"
+    → Genie for both conversion rates, then
+      fn_conversion_significance('Organic Search', 'Paid Search').
 
-5. "What are the top 3 content groups by conversion rate, and how did they
-    perform during the recent campaign period versus the rest of the year?"
-    → fn_top_content('conversion_rate', 3), then Genie for a period-over-period
-      comparison of those content groups.
+5. "Which two channels have the closest conversion rates, and is there actually a
+    meaningful difference between them?"
+    → Genie to find the two closest rates, then
+      fn_conversion_significance on that pair (expect NOT significant).
 
-6. "Rank content groups by average session duration, then tell me which channel
-    sends the most traffic to the top one."
-    → fn_top_content('avg_duration', <n>), then Genie for sessions by channel for
-      the top content group.
+6. "Our worst converter — is it significantly worse than the site average
+    performers like Organic Search?"
+    → Genie to identify the worst-converting channel, then
+      fn_conversion_significance('<worst>', 'Organic Search').
 
-7. "Which 5 content groups get the most sessions, and how does their share of
-    total sessions compare this financial year versus last?"
-    → fn_top_content('sessions', 5), then Genie for each content group's share of
-      total sessions by financial year.
+7. "Compare conversion for Social versus Referral, and tell me if we can trust the
+    difference."
+    → Genie for both rates and their sample sizes, then
+      fn_conversion_significance('Social', 'Referral').
 
-8. "Give me the top 3 content groups by conversion, then show new vs returning
-    visitor conversion for each."
-    → fn_top_content('conversion_rate', 3), then Genie for conversion rate by
-      visitor type within those content groups.
+8. "Show me the conversion rate for each channel this financial year, then test
+    whether Email really beats Paid Search."
+    → Genie for per-channel conversion this financial year, then
+      fn_conversion_significance('Email', 'Paid Search').

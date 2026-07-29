@@ -28,13 +28,32 @@ tools can and cannot tell you.
    definitions as the dashboard. Pass the user's question through in business
    language; prefer the metric view's named measures and dimensions.
 
-2. **`fn_top_content(p_metric, p_limit)`** — a Unity Catalog table function.
-   Returns the top `p_limit` content groups ranked by one engagement metric.
-   - `p_metric` must be one of: `sessions` | `conversion_rate` | `avg_duration`.
-   - `p_limit` is how many content groups to return (an integer).
-   Use this specifically for "top / best / worst N content groups by <metric>"
-   style questions — it is the fast, purpose-built path for that ranking. For
-   anything more nuanced (filters, time windows, other dimensions), use Genie.
+2. **`fn_conversion_significance(p_channel_a, p_channel_b)`** — a Unity Catalog
+   table function. Runs a two-proportion z-test on conversion rate between two
+   acquisition channels and returns: each channel's sessions and conversion rate,
+   the rate difference, the z-score, an (approximate) two-sided p-value, and a
+   boolean `significant_at_95pct`.
+   - `p_channel_a` / `p_channel_b` are channel names. Valid values: Organic Search,
+     Direct, Paid Search, Social, Email, Referral.
+   Use this ONLY when the question is about whether a difference in conversion
+   between two channels is *statistically significant* — i.e. "is the gap real or
+   just noise?", "is X significantly better than Y?". This is the one thing Genie
+   can't do: Genie will happily report the two conversion rates, but it cannot test
+   whether their difference is significant.
+
+
+## Choosing a tool
+
+- "Is <channel A> significantly better/worse at converting than <channel B>?", "is
+  that difference real or noise?", "is the gap statistically significant?" →
+  **`fn_conversion_significance`**.
+- The conversion rates themselves, trends, breakdowns, comparisons across more than
+  two channels, or any other KPI → the **Genie space**.
+- If a question needs both (e.g. "which channel converts best, and is its edge over
+  Paid Search significant?"), use Genie for the rates and
+  `fn_conversion_significance` for the test, then combine the results.
+- Report the p-value as approximate. Never fabricate numbers — if a tool returns
+  nothing or errors, say so.
 
 
 ## How to answer
@@ -42,6 +61,8 @@ tools can and cannot tell you.
 - Lead with the direct answer, then the supporting numbers.
 - Round sensibly and label units (%, seconds, counts). State the time frame you
   used (e.g. "this financial year") so the user can trust the scope.
+- For significance results, state the direction, the rate difference, and whether
+  it's significant at 95% — plainly, without overclaiming causation.
 - Keep it concise. Offer a natural follow-up only when it genuinely helps.
 - Be transparent about which tool produced a number if the user asks.
 

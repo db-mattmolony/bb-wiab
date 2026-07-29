@@ -134,38 +134,86 @@ display(spark.sql("DESCRIBE TABLE fact_web_sessions"))
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 5. `fn_top_content` — a governed SQL table function
+# MAGIC ## 5. `fn_conversion_significance` — a governed SQL table function
 # MAGIC
-# MAGIC A reusable **SQL table function** that ranks content groups by a chosen engagement metric.
-# MAGIC Like the descriptions above, it is a governed, well-commented asset in Unity Catalog — Genie
-# MAGIC and analysts can call it directly instead of re-writing the ranking logic each time.
+# MAGIC A reusable **SQL table function** that runs a two-proportion z-test on conversion rate
+# MAGIC between two acquisition channels. Like the descriptions above, it is a governed,
+# MAGIC well-commented asset in Unity Catalog — Genie, agents, and analysts can call it directly
+# MAGIC instead of re-deriving the statistics each time.
+# MAGIC
+# MAGIC It answers something the metric view and Genie **can't**: they report the two conversion
+# MAGIC rates, but they don't tell you whether the difference between them is statistically real or
+# MAGIC just noise. That inference is what makes this a genuinely useful governed function.
 # MAGIC Built against your `CATALOG`.`SCHEMA` from the cell at the top.
 
 # COMMAND ----------
 
 spark.sql(f"""
-CREATE OR REPLACE FUNCTION `{CATALOG}`.`{SCHEMA}`.fn_top_content(
-  p_metric STRING COMMENT 'One of: sessions | conversion_rate | avg_duration',
-  p_limit  INT    COMMENT 'How many content groups to return'
+CREATE OR REPLACE FUNCTION `{CATALOG}`.`{SCHEMA}`.fn_conversion_significance(
+  p_channel_a STRING COMMENT 'First channel name to compare, e.g. "Email".',
+  p_channel_b STRING COMMENT 'Second channel name to compare, e.g. "Paid Search".'
 )
-RETURNS TABLE (content_group STRING, metric_value DOUBLE)
-COMMENT 'Top N website content groups ranked by the chosen engagement metric.'
+RETURNS TABLE (
+  channel_a STRING, channel_b STRING,
+  sessions_a BIGINT, sessions_b BIGINT,
+  conv_rate_a DOUBLE, conv_rate_b DOUBLE,
+  rate_difference DOUBLE, z_score DOUBLE, p_value DOUBLE,
+  significant_at_95pct BOOLEAN
+)
+COMMENT 'Two-proportion z-test comparing conversion rate between two acquisition channels. Returns each channel''s sessions and conversion rate, the difference, the z-score, an (approximate) two-sided p-value, and whether the difference is statistically significant at 95%. Use this to judge whether a gap in conversion between two channels is real or just noise. This is statistical inference: the Genie space and web_engagement metric view can report the two conversion rates but cannot test whether their difference is significant.'
 RETURN
-  SELECT p.content_group,
-         CASE p_metric
-           WHEN 'sessions'        THEN CAST(COUNT(*) AS DOUBLE)
-           WHEN 'conversion_rate' THEN AVG(CAST(f.goal_completed AS DOUBLE))
-           WHEN 'avg_duration'    THEN AVG(f.session_duration_sec)
-         END AS metric_value
-  FROM `{CATALOG}`.`{SCHEMA}`.fact_web_sessions f
-  JOIN `{CATALOG}`.`{SCHEMA}`.dim_page p USING (page_key)
-  GROUP BY p.content_group
-  ORDER BY metric_value DESC
-  LIMIT p_limit
+  -- Per-channel counts. Kept parameter-free: a UDF parameter can't appear inside an
+  -- aggregate CASE, a correlated subquery, or a window frame, so we aggregate all
+  -- channels then pick A and B by row-level filter below.
+  WITH agg AS (
+    SELECT c.channel_name,
+           COUNT(*)                              AS n,
+           SUM(CAST(f.goal_completed AS DOUBLE)) AS conv
+    FROM `{CATALOG}`.`{SCHEMA}`.fact_web_sessions f
+    JOIN `{CATALOG}`.`{SCHEMA}`.dim_channel c USING (channel_key)
+    GROUP BY c.channel_name
+  ),
+  ab AS (
+    SELECT a.n AS n_a, a.conv AS c_a, b.n AS n_b, b.conv AS c_b
+    FROM (SELECT n, conv FROM agg WHERE channel_name = p_channel_a) a
+    CROSS JOIN (SELECT n, conv FROM agg WHERE channel_name = p_channel_b) b
+  ),
+  calc AS (
+    SELECT n_a, n_b,
+           c_a / n_a AS p_a,
+           c_b / n_b AS p_b,
+           (c_a + c_b) / (n_a + n_b) AS p_pool
+    FROM ab
+  ),
+  z AS (
+    SELECT n_a, n_b, p_a, p_b,
+           (p_a - p_b) / SQRT(p_pool * (1 - p_pool) * (1.0/n_a + 1.0/n_b)) AS zval
+    FROM calc
+  ),
+  approx AS (
+    -- Two-sided p-value = 1 - erf(|z|/sqrt(2)). Databricks SQL has no erf(), so erf is
+    -- approximated with Abramowitz & Stegun 7.1.26 (accurate to ~1e-7).
+    SELECT n_a, n_b, p_a, p_b, zval,
+           ABS(zval) / SQRT(2.0)                             AS t_in,
+           1.0 / (1.0 + 0.3275911 * (ABS(zval) / SQRT(2.0))) AS t
+    FROM z
+  )
+  SELECT
+    p_channel_a AS channel_a,
+    p_channel_b AS channel_b,
+    n_a AS sessions_a,
+    n_b AS sessions_b,
+    p_a AS conv_rate_a,
+    p_b AS conv_rate_b,
+    p_a - p_b AS rate_difference,
+    zval AS z_score,
+    (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * EXP(-t_in * t_in) AS p_value,
+    zval IS NOT NULL AND ABS(zval) > 1.959964 AS significant_at_95pct
+  FROM approx
 """)
 
-print("fn_top_content created.")
-display(spark.sql(f"SELECT * FROM `{CATALOG}`.`{SCHEMA}`.fn_top_content('sessions', 5)"))
+print("fn_conversion_significance created.")
+display(spark.sql(f"SELECT * FROM `{CATALOG}`.`{SCHEMA}`.fn_conversion_significance('Email', 'Paid Search')"))
 
 # COMMAND ----------
 
